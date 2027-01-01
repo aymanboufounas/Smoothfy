@@ -24,6 +24,7 @@ const icon=path.join(repo,'crates','shell','res','smooth.ico');
 const webURL=pathToFileURL(ui).href;
 let panel,shelf,glance,bridge,sensors,tray,config,state,widgets,waiting=false,shelfCache=[],asking=false;
 const roles=new Map(),ready=new Set();
+const accelerator='CommandOrControl+Alt+Space';
 let desktop=false,icons=true,expanded=false,positions,media='connecting',nativeTrack=null;
 let items=[],appCache=[],generation=0,bridgeError=false;
 const allWindows=()=>[shelf,glance,panel];
@@ -38,7 +39,11 @@ function onWindows(m){
     desktop=m.desktop;
     if(desktop&&icons!==m.icons){icons=m.icons;arrange()}
     if(changed){
-      if(!desktop)tell(panel,{away:true});
+      if(desktop)globalShortcut.register(accelerator,()=>open());
+      else {
+        globalShortcut.unregister(accelerator);
+        tell(panel,{away:true});
+      }
       watchPointer();
       sensors?.setDesktop(desktop);
     }
@@ -335,6 +340,5 @@ function init(){
     {label:'Desktop only · Win+D',enabled:false},{label:'Open island',click:()=>open()},{label:'Show files',click:()=>open('files')},
     {label:'Recenter',click:arrange},{type:'separator'},{label:'Quit island',click:()=>app.quit()}
   ]));
-  globalShortcut.register('CommandOrControl+Alt+Space',()=>open());
   app.on('will-quit',()=>{clearInterval(cursorWatch);globalShortcut.unregisterAll();sensors.close();bridge.close()});
 }

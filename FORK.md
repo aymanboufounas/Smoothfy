@@ -1,6 +1,6 @@
-# Smooth AI 0.1.0 · fork notes
+# Smoothfy 0.2.0 · fork notes
 
-Modified 2027-01-01. Based on [fursonek/smooth v0.7.1](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). All six upstream crates, translations, app icon, manifest, Cargo configuration, lockfile and license texts are included. The promotional film, docs images and upstream GitHub actions are excluded. The upstream README is renamed to UPSTREAM.md for reference. Its single-file install and update instructions apply to upstream only. Use the root README for this distribution. No public repository was created.
+Modified 2027-01-01. Based on [fursonek/smooth v0.7.1](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). All six upstream crates, translations, app icon, manifest, Cargo configuration, lockfile and license texts are included. The promotional film, docs images and upstream GitHub actions are excluded. The upstream README is renamed to UPSTREAM.md for reference. Its single-file install and update instructions apply to upstream only. Use the root README for this distribution. This fork is published at [aymanboufounas/Smoothfy](https://github.com/aymanboufounas/Smoothfy).
 
 ## Native changes
 
@@ -11,7 +11,11 @@ Modified 2027-01-01. Based on [fursonek/smooth v0.7.1](https://github.com/furson
 
 ## Island
 
-The Electron main process in `island/main.cjs` owns dialogs, selected paths, the tray, window shapes, the single-instance lock and communication with the native helper. The pinned shelf and top panel are separate transparent windows. The preload bridge exposes messages to the sandboxed renderer. Main-process actions require the expected frame, local URL and window role. Web navigation, webviews and direct renderer network requests are disabled.
+The Electron main process in `island/main.cjs` owns dialogs, selected paths, the tray, window shapes, the single-instance lock and communication with the native helper. The dock, side widgets and top panel are separate transparent windows. Each is hidden until the foreground monitor identifies the desktop or the companion. They are never marked always-on-top. The preload bridge exposes messages to the sandboxed renderer. Main-process actions require the expected frame, local URL and window role. Web navigation, webviews and direct renderer network requests are disabled.
+
+The portable launcher runs one Windows PowerShell process with the included C# monitor and Windows media adapter in `island/windows`. Focus checks run independently of media operations. A pipe carries desktop visibility and session events. Only the fixed toggle, seek, previous, next and source commands are accepted. Spotify is preferred unless a different player is selected. The Rust helper is optional.
+
+The main process scans local desktop items, supplies previews and icons, and holds the paths for launch. Only app IDs travel back from the renderer. A shortcut is read again and checked before opening. Unpinning only changes Smoothfy preferences. The user controls visibility of Explorer icons.
 
 The model connector accepts one local Ollama response per request. A pending edit keeps its own original snapshot, exact replacement and expiry in memory. The only edit decision contains its random ID and a boolean. The renderer highlights the changed region, escapes markup and labels bidirectional controls. Model completions are never run. An undo is another review. The file policy is intended for trusted local development folders. It is not a filesystem sandbox against another process racing local changes.
 
@@ -19,6 +23,6 @@ The user interface in `island/ui` is shared with the separate HTML simulation. T
 
 ## Verification
 
-The Node suite exercises the filesystem against disposable files, mock model responses, hidden and linked paths, single-use approval, expiry, stale writes, undo, ZIP parsing, manifest validation, GPU parsing and LRC handling. Controller tests use a small DOM double. They check generated view content and transitions, not pixels. Windows compilation, Electron window interaction, GPU sensors, actual media playback and model inference have not been verified on a Windows computer.
+The Node suite exercises the filesystem against disposable files, mock model responses, hidden and linked paths, single-use approval, expiry, stale writes, undo, ZIP parsing, manifest validation, GPU parsing and LRC handling. Controller tests use a small DOM double. They check generated view content and transitions, not pixels. Windows CI exercises the PowerShell monitor, connection to Windows media, and session selection with test players. The Electron test uses a temporary desktop, injected focus events and a simulated track. A real Spotify login, actual speakers, Windows shell behavior on the target PC, GPU sensors and model inference need on-device checks.
 
 The new source is distributed under GPL-3.0-only. Retain the licenses of the original project and its component crates. The launcher downloads Electron separately and keeps its accompanying files intact.

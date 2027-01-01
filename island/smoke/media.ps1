@@ -1,0 +1,47 @@
+# CI only. Publish a silent Windows media session for the duration of this check.
+# No accounts, audio, other players' metadata or playback commands are used.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Run this only on the Windows test runner.' }
+$source = Get-Content -Raw (Join-Path $PSScriptRoot '../windows/Session.ps1')
+$begin = $source.IndexOf('function Send-Event')
+$end = $source.IndexOf('$manager = $selection')
+. ([scriptblock]::Create($source.Substring($begin, $end - $begin)))
+function Send-Event($value) {
+    if ($value.ContainsKey('track')) { $script:seen = $value.track }
+}
+Connect-Media
+if (@($manager.GetSessions()).Count) { throw 'Expected a fresh runner with no other players.' }
+$player = [Windows.Media.Playback.MediaPlayer,Windows.Media.Playback,ContentType=WindowsRuntime]::new()
+try {
+    $player.CommandManager.IsEnabled = $false
+    $controls = $player.SystemMediaTransportControls
+    $controls.IsPlayEnabled = $true
+    $controls.IsPauseEnabled = $true
+    $controls.IsNextEnabled = $true
+    $controls.IsEnabled = $true
+    $display = $controls.DisplayUpdater
+    $display.Type = [Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRuntime]::Music
+    $display.MusicProperties.Title = 'Smoothfy test session'
+    $display.MusicProperties.Artist = 'Windows fixture'
+    $display.Update()
+    $controls.PlaybackStatus = [Windows.Media.MediaPlaybackStatus,Windows.Media,ContentType=WindowsRuntime]::Playing
+    for ($n=0; $n -lt 20; $n++) {
+        Start-Sleep -Milliseconds 250
+        Read-Session $null
+        if ($seen.title -eq 'Smoothfy test session' -and $seen.playing) { break }
+    }
+    if ($seen.title -ne 'Smoothfy test session' -or $seen.artist -ne 'Windows fixture' -or !$seen.playing -or !$seen.next) {
+        throw 'The temporary media session was not detected with the expected metadata and controls.'
+    }
+    $controls.PlaybackStatus = [Windows.Media.MediaPlaybackStatus,Windows.Media,ContentType=WindowsRuntime]::Paused
+    for ($n=0; $n -lt 12; $n++) {
+        Start-Sleep -Milliseconds 250
+        Read-Session $null
+        if (!$seen.playing) { break }
+    }
+    if ($seen.playing -or !$seen) { throw 'Missing Windows pause state.' }
+    Write-Host 'Read title, artist, controls, playing and paused states from a Windows media session.'
+} finally {
+    if ($controls) { $controls.IsEnabled = $false }
+    $player.Dispose()
+}

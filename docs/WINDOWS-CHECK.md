@@ -2,6 +2,11 @@
 
 Use a disposable project folder and leave the original Windows taskbar visible until you have tested the shell.
 
+- [ ] Start Spotify on the PC and play a track. Quit any previous island. Run Test-Offline.cmd from an extraction without the Rust helper. Press Win + D. Check the track, cover when supplied, play/pause and supported skip controls. Switch to Local and back. If a second player is open, cycle through both.
+- [ ] Open Spotify, a browser and a windowed app in turn. All island surfaces should disappear, even when pinned. Press Win + D to return. Confirm clicks just outside the glass reach the desktop.
+- [ ] Hover over the pill. Move away and watch it collapse without an extra click. Repeat during a pending review and confirm the file is unchanged. Hover again to finish the review.
+- [ ] Launch an app from the dock. Return and try Files → Pin app, move it first, hide it and check the original shortcut is intact. Check dock paging and toggles for desktop items and widgets.
+- [ ] Check placement with Windows desktop icons visible and hidden. Restore your preferred setting.
 - [ ] Start the island twice. One top panel should remain. Test tray, shortcut, Esc, pin, and auto-collapse. Check that clicks outside the island pass through.
 - [ ] Pin a folder and a ZIP with a few small photos. Hover, refresh and unpin. Check the originals remain untouched.
 - [ ] Open the built-in homepage example in Assistant. Propose a replacement, deny, and compare the file. Repeat, allow, and verify the heading. Approve Undo and confirm the original returns.

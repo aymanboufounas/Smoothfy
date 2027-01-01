@@ -27,3 +27,6 @@ jobs:
           npm install --no-package-lock --no-fund --no-audit
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/cli.js smoke/windows.cjs
+      - name: Read a temporary Windows media session
+        shell: powershell
+        run: ./island/smoke/media.ps1

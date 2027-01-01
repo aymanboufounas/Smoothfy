@@ -1,12 +1,24 @@
-# Smooth AI · Windows 11
+# Smoothfy 0.2 · Windows 11
 
 Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/tree/v0.7.1) with an optional top island. The original Rust taskbar remains available. The new English-language island uses Electron. It can also run on its own.
 
-**Build status** · Source distribution. The archive contains no Windows executable, preinstalled model or audio. The Node tests were run on Linux. A Windows build, real GPU, real media session, real Ollama service and live window behavior still need Windows validation. See [FORK.md](FORK.md) for the architecture, provenance and test scope.
+[Download the current ZIP](https://github.com/aymanboufounas/Smoothfy/archive/refs/heads/main.zip) · [Windows checks](https://github.com/aymanboufounas/Smoothfy/actions/workflows/island.yml) · [Fork notes](FORK.md)
 
-## Test without Ollama on Windows 11
+## Try the desktop without Ollama
 
-Extract the ZIP and double-click **Test-Offline.cmd**. Quit any running Smooth AI instance from the tray first. The first launch still needs internet for the verified Electron download described below. No model, Node.js installation or Rust build is required.
+1. Quit the old island using its tray icon. Extract the **entire** ZIP to a new writable folder and run **Test-Offline.cmd**. The first launch downloads Electron. No model, Node.js installation or Rust build is required.
+2. **Press Win + D** or minimize your apps. The island starts as a small pill. Hover to expand it. Moving the pointer away starts the closing animation after 160 ms. Pinning keeps it expanded on the desktop. Switching to another app hides all three companion windows, including a pinned island.
+3. **Play a track in Spotify Desktop**, return with Win + D and open **Music**. The Windows source switches its label to **Spotify** when detected. Try pause, resume and next from the island or the side widget. **Next app** cycles through available players. **Local** plays your own audio. The desktop widget always follows Windows.
+4. **Customize the dock** using the grid button or **Files**. Start apps by clicking their icons. Hover over glass folders or ZIPs to preview them. Click the arrows for more items. Use **Pin app**, **Pin folder** or **Pin ZIP** to add your own. The upward arrow moves an item to the front. The × hides it only in Smoothfy. Use **Restore hidden items** for automatic items or re-pin a manual shortcut.
+5. For the clean look in the reference video, optionally right-click the Windows desktop and turn off **View → Show desktop icons**. Repeat this step to bring them back. Smoothfy does not change your Windows icon settings. With icons visible it leaves a gap for the first row. The layout targets the primary monitor.
+
+### If Spotify is missing
+
+Choose **Music → Windows** after using local audio. Use **Open Spotify** or open the installed player yourself, start a track on this PC, then minimize it. Allow a moment for the session to appear. If another player is shown, select **Next app**. Browser playback may be listed as the browser. The controls depend on the session the player exposes to Windows. Smoothfy does not sign into Spotify, stream audio from its servers or fetch lyrics.
+
+Windows PowerShell 5.1 runs one local helper while the island is open. It checks the foreground window and reads Windows media controls. Playback stays in the player. Switching away pauses desktop sampling. If an organization blocks the helper, the companion stays hidden instead of appearing over other apps. Keep Windows protections enabled.
+
+### Optional offline edit test
 
 Open **Assistant → Open the included homepage.html example → Propose edit**. Try **Deny** first. To test a real write to the example, propose it again and choose **Allow**. Use **Undo → Allow** to restore it. This mode uses exact text replacement and skips all Ollama requests. For AI chat later, quit from the tray and run **Start.cmd**.
 
@@ -14,8 +26,8 @@ Open **Assistant → Open the included homepage.html example → Propose edit**.
 
 1. Extract the entire ZIP to a writable local folder, for example `C:\Users\Ayman\SmoothAI`. Keep the files together.
 2. Double-click **Start.cmd**. It uses Windows PowerShell to fetch the matching x64 or ARM64 [Electron 45.8.3 runtime](https://github.com/electron/electron/releases/tag/v45.8.3) from its official GitHub release on the first launch. Allow about 159 MB of download and 600 MB of free space. It verifies the archive digest before extraction to `runtime`. You can inspect the launcher with a text editor before starting. Keep Windows security protections enabled.
-3. The top island can run alongside the original Smooth. Choose **Files → Pin folder** and **Pin ZIP**, then hover over the pins near the bottom of the screen. The line underneath moves the shelf. Use **Refresh** after changing the contents.
-4. Use the little pin at the top to keep the panel expanded. Press **Esc** to shrink, hover to reopen, or use **Ctrl + Alt + Space** if available. The tray icon also opens the island and gives a Quit option.
+3. Return to your desktop. The handle beneath the dock moves the dock and folders together. Click **Files → Refresh** to rescan. Turn off **Settings → Desktop items** to show only your own pins. The clock, Windows player and performance meters can be switched off under **Desktop widgets**.
+4. Press **Esc** to shrink, hover to reopen, or use **Ctrl + Alt + Space** on the desktop if available. The tray icon gives a Quit option. A collapsed file approval stays pending until you review it or it expires.
 
 If an organization blocks the runtime download, use an approved installation of Node.js 24+ and npm in the `island` folder. Run `npm install` followed by `npm start`. The Rust shortcut expects the runtime set up by Start.cmd. Do not disable protection or run as administrator to fix a download warning.
 
@@ -47,7 +59,7 @@ Open Assistant, refresh the model list and select the model. **Ask** sends a sin
 
 ## 4 · Build the modified Rust shell and Windows media helper
 
-This step enables the native **AI** button, Windows media sessions and GPU counters from Smooth.
+This optional step enables the native **AI** button, additional GPU counters and a fallback Windows media source. The desktop dock and Spotify controls work with the portable launcher.
 
 1. Install a recent [Rust MSVC toolchain](https://rustup.rs/) (1.90 or higher) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with **Desktop development with C++** and a Windows SDK. Use the architecture of your PC. Open a new terminal after installation.
 2. Exit any running copy of the island from its tray icon. Double-click **Build.cmd**. Cargo uses the included lockfile. The first build needs an internet connection for dependencies. Keep the two generated executables by the launcher.
@@ -62,13 +74,13 @@ This fork uses separate application names for the normal settings paths. Leave `
 | Area | What to try |
 | --- | --- |
 | Music | Add local audio to a queue, play, pause, seek, repeat, change volume and load a timestamped `.lrc` file. Select audio and a same-name LRC together for automatic pairing. No music or lyrics are supplied. |
-| Windows audio | After a native build, use **Music → Windows** to follow media sessions exposed by the player. Seek and next/previous depend on the app. Load a local LRC for the current track. |
+| Windows audio | Use **Music → Windows** to follow media sessions exposed by the player. Seek and next/previous depend on the app. Load a local LRC for the current track. |
 | Performance | CPU, memory, up to 60 GPU readings and device selection. The native helper reports driver-supported GPU load, memory and available temperature. Shared memory can be included on integrated devices. A standard NVIDIA installation with `nvidia-smi.exe` can additionally provide power and fan speed, even without a native build. A dash indicates unavailable data. |
-| Files | A separate movable shelf holds up to four local pins. Previews show up to 12 names and use a few small JPEG, PNG or WebP thumbnails. ZIPs are read in memory. Large directories, ZIP64, split archives and encrypted thumbnails have limited or no support. A ZIP click reveals the archive in Explorer. Windows icons and file associations stay unchanged. |
+| Files | The movable shelf shows four folders or archives and eight apps per page. The automatic list draws from the current user and Public Desktop, plus File Explorer and classic Spotify when available. Up to 24 folders or ZIPs and 64 app candidates are considered. Local EXEs and shortcuts to them are supported. Launch only apps you trust. Previews show up to 12 names and use a few small JPEG, PNG or WebP thumbnails. ZIPs are read in memory. Large directories, ZIP64, split archives and encrypted thumbnails have limited or no support. A ZIP click reveals the archive in Explorer. Windows icons and file associations stay unchanged. |
 | Widgets | Toggle up to three on Home, reorder them, make a note, or import `examples\temperature.json`. Imported manifests are stored in island preferences. See [plugin format](docs/PLUGINS.md). |
 | Appearance | Choose Violet, Ice or Rose and Soft, Spring or Off. System reduced-motion preference is respected. The clear areas use transparency and tinted layers. Windows compositor effects can differ from the preview. |
 
-The island uses additional memory and CPU compared with the original native shell. No benchmark was performed. Only the main display is targeted by the top island. The shelf is an ordinary frameless window that other windows can cover.
+The island uses additional memory and CPU compared with the original native shell. No benchmark was performed. Only the main display is targeted by the top island. The island, dock and widgets only appear while the desktop or Smoothfy has focus. The separate native taskbar is independent.
 
 ## 6 · Checks
 

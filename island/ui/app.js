@@ -120,6 +120,16 @@ function hydrate(){
   theme();document.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));
   $('#mini .equalizer').innerHTML=eq();
   if(!demo)window.studio.listen(signal);
+  if(role==='glance'||role==='shelf'){
+    window.addEventListener('storage',event=>{
+      if(event.key!=='smooth-pref')return;
+      try{
+        const {theme,motion}=JSON.parse(event.newValue);
+        document.documentElement.dataset.theme=theme;
+        document.documentElement.dataset.motion=motion;
+      }catch{}
+    });
+  }
   if(role==='panel'||demo){
     new ResizeObserver(size).observe($('#full'));
     new ResizeObserver(shape).observe(island);
