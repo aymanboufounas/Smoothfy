@@ -107,6 +107,16 @@ function make(role,w,h,x,y) {
   win.webContents.on('will-attach-webview',e=>e.preventDefault());
   const wcId=win.webContents.id;
   win.on('closed',()=>{ready.delete(win);roles.delete(wcId);if(role==='panel')app.quit()});
+  // Native icons and the first media update can arrive after renderer init
+  // but before did-finish-load, while normal signals are intentionally muted.
+  win.webContents.on('did-finish-load',()=>{
+    if(role!=='glance')sendShelf();
+    if(role!=='shelf'){
+      tell(win,{track:lastTrack,media});
+      if(lastStats)tell(win,{stats:lastStats});
+      tell(win,{planner:plannerData()});
+    }
+  });
   win.once('ready-to-show',()=>{ready.add(win);visible()});
   win.loadFile(ui,{query:{role}});
   return win;
@@ -439,7 +449,9 @@ function init(){
   ipcMain.handle('studio',handle);
   widgets=listWidgets();
   shelf=make('shelf',720,340,0,0);glance=make('glance',242,312,0,0);panel=make('panel',798,662,0,0);arrange();
-  refreshDesktop().catch(e=>dialog.showErrorBox('Desktop shortcuts',e.message));
+  refreshDesktop().then(()=>{
+    if(state.apps.some(x=>packagePath(x.file)))return loadMenu();
+  }).catch(e=>dialog.showErrorBox('Desktop shortcuts',e.message));
   screen.on('display-metrics-changed',arrange);
   screen.on('display-removed',arrange);
   sensors=new Sensors(repo,m=>{

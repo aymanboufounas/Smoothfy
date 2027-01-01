@@ -28,5 +28,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/cli.js smoke/windows.cjs
       - name: Read a temporary Windows media session
+        if: always() && !cancelled()
         shell: powershell
         run: ./island/smoke/media.ps1

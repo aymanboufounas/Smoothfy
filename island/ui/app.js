@@ -145,6 +145,7 @@ function hydrate(){
     new ResizeObserver(shape).observe(island);
   }
   if(role==='shelf'){
+    shelf.addEventListener('animationend',shape);
     for(const key of ['pointerover','pointerout','focusin','focusout'])shelf.addEventListener(key,()=>requestAnimationFrame(shape));
   }
   window.addEventListener('resize',()=>{size();shape()});
