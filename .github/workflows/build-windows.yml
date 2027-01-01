@@ -1,0 +1,55 @@
+name: Build Smoothfy for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-windows.yml'
+      - 'packaging/**'
+      - 'Build.cmd'
+      - 'island/**'
+      - 'crates/**'
+      - 'examples/**'
+      - 'Cargo.*'
+      - '.cargo/**'
+permissions:
+  contents: read
+jobs:
+  package:
+    name: Windows x64 setup and portable app
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Windows build tools
+        run: |
+          rustc -vV
+          cargo --version
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+          }
+      - name: Compile Rust, verify Electron and create the installer
+        run: node packaging/build.cjs --require-setup
+      - name: Install, start and uninstall on Windows
+        timeout-minutes: 5
+        run: ./packaging/verify.ps1
+      - name: Save setup EXE and SHA-256
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smoothfy-Setup-x64
+          path: |
+            out/Smoothfy-Setup-x64.exe
+            out/Smoothfy-Setup-x64.exe.sha256
+          compression-level: 0
+          if-no-files-found: error
+      - name: Save portable app folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Smoothfy-Portable-x64
+          path: out/Smoothfy/
+          if-no-files-found: error

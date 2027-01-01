@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process');
 const {randomUUID,createHash}=require('node:crypto');
 const {Workspace}=require('./lib/workspace.cjs');
-const offline=process.env.SMOOTHFY_OFFLINE==='1';
+const offline=process.env.SMOOTHFY_OFFLINE==='1'||process.argv.includes('--offline');
 const model=offline?null:require('./lib/model.cjs'), plugins=require('./lib/plugins.cjs');
 const {describe}=require('./lib/shelf.cjs');
 const {Sensors}=require('./lib/sensors.cjs');
@@ -15,15 +15,16 @@ const {categories,updateTasks}=require('./lib/organizer.cjs');
 const {classified,packagePath,installedApps,menuItems,steamInfo}=require('./lib/catalog.cjs');
 const services=require('./lib/services.cjs');
 app.setName('Smooth AI Island');
-if(!app.requestSingleInstanceLock()) app.quit();
+if(!app.requestSingleInstanceLock()||process.argv.includes('--quit')) app.quit();
 else {
-  app.on('second-instance',()=>open());
+  app.on('second-instance',(_event,args)=>args.includes('--quit')?app.quit():open());
   app.whenReady().then(init).catch(e=>{dialog.showErrorBox('Smooth AI',e.message);app.quit()});
 }
 const ui=path.join(__dirname,'ui','index.html');
-const repo=path.dirname(__dirname);
+// In a packaged build the JavaScript lives in resources/app, two levels below the executables.
+const repo=app.isPackaged?path.dirname(process.execPath):path.dirname(__dirname);
 const space=new Workspace();
-const icon=path.join(repo,'crates','shell','res','smooth.ico');
+const icon=app.isPackaged?path.join(process.resourcesPath,'smooth.ico'):path.join(repo,'crates','shell','res','smooth.ico');
 const webURL=pathToFileURL(ui).href;
 let panel,shelf,glance,bridge,sensors,tray,config,state,widgets,waiting=false,shelfCache=[],asking=false;
 const roles=new Map(),ready=new Set();
@@ -386,8 +387,14 @@ async function handle(event,name,arg){
       state[group]=list;save();return refreshDesktop();
     }
     case 'example':{
-      const dir=path.join(repo,'examples','website');
+      const dir=path.join(app.isPackaged?app.getPath('userData'):repo,'examples','website');
       const file=path.join(dir,'homepage.html');
+      if(app.isPackaged&&!fs.existsSync(file)){
+        // Use a private working copy so an app update never replaces a reviewed edit.
+        fs.mkdirSync(dir,{recursive:true});
+        if(fs.realpathSync.native(dir)!==dir)throw Error('The example path is indirect.');
+        fs.copyFileSync(path.join(process.resourcesPath,'homepage.html'),file,fs.constants.COPYFILE_EXCL);
+      }
       if(!fs.existsSync(file)||fs.realpathSync.native(file)!==file)throw Error('The example is unavailable.');
       space.open(dir);
       return space.choose(file);

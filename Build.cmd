@@ -6,6 +6,18 @@ if errorlevel 1 (
   echo Install Rust MSVC 1.90+ and Visual Studio C++ Build Tools with a Windows SDK first.
   goto :error
 )
+if /I "%~1"=="--native-only" goto :native
+where node >nul 2>&1
+if errorlevel 1 (
+  echo Install Node.js 24 x64 first, or use Build.cmd --native-only for the Rust tools.
+  goto :error
+)
+node packaging\build.cjs
+if errorlevel 1 goto :error
+echo Open out\Smoothfy\Smoothfy.exe or use the installer if built.
+pause
+exit /b 0
+:native
 cargo test --locked -p smooth-shell --bin smooth-sensors
 if errorlevel 1 goto :error
 cargo build --locked --release -p smooth-shell --bins
