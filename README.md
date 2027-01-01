@@ -2,11 +2,24 @@
 
 Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/tree/v0.7.1) with an optional top island. The original Rust taskbar remains available. The new English-language island uses Electron. It can also run on its own.
 
-[Download the current ZIP](https://github.com/aymanboufounas/Smoothfy/archive/refs/heads/main.zip) · [Windows checks](https://github.com/aymanboufounas/Smoothfy/actions/workflows/island.yml) · [Fork notes](FORK.md)
+[Windows builds](https://github.com/aymanboufounas/Smoothfy/actions/workflows/build-windows.yml) · [Source ZIP](https://github.com/aymanboufounas/Smoothfy/archive/refs/heads/main.zip) · [Windows checks](https://github.com/aymanboufounas/Smoothfy/actions/workflows/island.yml) · [Fork notes](FORK.md)
 
-## Try the desktop without Ollama
+## Install Smoothfy on Windows 11 x64
 
-1. Quit the old island using its tray icon. Extract the **entire** ZIP to a new writable folder and run **Test-Offline.cmd**. The first launch downloads Electron. No model, Node.js installation or Rust build is required.
+1. Quit the old island from its tray icon using **Quit island**. Sign in to GitHub, open **Windows builds** above and choose the latest successful run. Under **Artifacts**, download **Smoothfy-Setup-x64**.
+2. Extract the ZIP and run **Smoothfy-Setup-x64.exe**. The unsigned installer installs for your Windows account and adds **Smoothfy** to Start. It includes Electron and the native helper. You can use the desktop without Node.js, Rust or Ollama.
+3. Open **Smoothfy** from Start and press **Win + D**. The island and dock appear on the desktop. To hide the Windows shortcuts around them, right-click empty wallpaper, open **View** and untick **Show desktop icons**. Repeat to show them again. This also hides Explorer's folders and Recycle Bin. Your shortcuts are still available in the Smoothfy library.
+4. Use the tray menu to quit the island. To uninstall, quit first and open **Settings → Apps → Installed apps → Smoothfy**. Your personal settings and tasks stay in your Windows profile.
+
+**Portable option** — Extract all of **Smoothfy-Portable-x64** and open **Smoothfy.exe**. Keep the files together. The installed and portable editions share preferences and a single running instance. The separate **SmoothAI.exe** is the optional taskbar replacement. The installer leaves your existing taskbar alone.
+
+The setup ZIP includes a SHA-256 file. Compare it with the value printed in the workflow's build step and the output of `Get-FileHash .\Smoothfy-Setup-x64.exe -Algorithm SHA256` in PowerShell. This checks the download. The installer has no publisher signature. Only run builds you trust.
+
+To start with all Ollama requests disabled, quit first and run `.\Smoothfy.exe --offline` from the program folder. Use `.\Smoothfy.exe --quit` to close the running island. The installed folder defaults to `%LOCALAPPDATA%\Programs\Smoothfy`.
+
+## Run from the source ZIP without Ollama
+
+1. Quit the old island using its tray icon. Extract the **entire Source ZIP** to a new writable folder and run **Test-Offline.cmd**. The first launch downloads Electron. No model, Node.js installation or Rust build is required.
 2. **Press Win + D** or minimize your apps. The island starts as a small pill. Hover to expand it. Moving the pointer away starts the closing animation after 160 ms. Pinning keeps it expanded on the desktop. Switching to another app hides all three companion windows, including a pinned island.
 3. **Play a track in Spotify Desktop**, return with Win + D and open **Music**. The Windows source switches its label to **Spotify** when detected. Try pause, resume and next from the island or the side widget. **Next app** cycles through available players. **Local** plays your own audio. The desktop widget always follows Windows.
 4. **Click the arrow beside the dock apps** or the grid button to open the app library. Type to search apps and folders. Press Enter to open the first match, Esc to dismiss. Use **Table** to change categories and pin an app to the front of the dock. Your choices are local. The folder arrow still cycles through folder previews.
@@ -60,7 +73,7 @@ The separate HTML preview is a simulation. It uses an example GPU, an in-memory 
 
 ## 2 · Try a file approval before installing a model
 
-1. On a fresh launch, click **Assistant → Open the included homepage.html example**. This selects `examples\website\homepage.html` in offline Replace mode. You can also choose its folder from Workspace.
+1. On a fresh launch, click **Assistant → Open the included homepage.html example**. This selects the included homepage in Replace mode. Packaged builds create a private working copy under the island user-data folder when you first open the example. You can also choose its folder from Workspace.
 2. Click **Propose edit**. The two columns show the current and proposed text. A colored block marks the changed region.
 3. Click **Deny** to discard the proposal. Try again and click **Allow** to write just that file. **Undo** makes a second proposal to restore the last version. Approve it to restore the example. This also works offline.
 4. The example starts with `Find a space near you.` as its heading. Replace mode matches exactly once, so after approving it, undo before trying the same text again.
@@ -82,17 +95,23 @@ Open Assistant, refresh the model list and select the model. **Ask** sends a sin
 - Only regular UTF-8 text or source files up to 48 KiB inside the project are accepted. Hidden paths, links, hard-linked files, certain generated directories and binary files are excluded. Use a dedicated local project folder and keep a backup. Simultaneous external writes cannot be completely prevented. Replacing a file may change metadata or custom permissions. Approval applies to edits by this assistant, not to other applications or agents.
 - The preview can demonstrate the prompts without file access. An Ollama installation is needed only for real model responses.
 
-## 4 · Build the modified Rust shell and Windows media helper
+## 4 · Build the Windows app from source
 
-This optional step enables the native **AI** button, additional GPU counters and a fallback Windows media source. The desktop dock and Spotify controls work with the portable launcher.
+Use **Actions → Build Smoothfy for Windows → Run workflow** on GitHub to compile the current branch. Each successful run produces the setup ZIP and a second ZIP with the portable app. The workflow packages a snapshot of the corresponding source as `Smoothfy-source.zip` and checks both editions on a Windows runner before uploading them. Download artifacts before they expire or run the workflow again.
 
-1. Install a recent [Rust MSVC toolchain](https://rustup.rs/) (1.90 or higher) and [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with **Desktop development with C++** and a Windows SDK. Use the architecture of your PC. Open a new terminal after installation.
-2. Exit any running copy of the island from its tray icon. Double-click **Build.cmd**. Cargo uses the included lockfile. The first build needs an internet connection for dependencies. Keep the two generated executables by the launcher.
-3. Exit the original Smooth before starting the fork. Double-click **Try-Shell.cmd**. This starts the island and **SmoothAI.exe --try**. Windows keeps its own taskbar and shortcuts in trial mode.
-4. Open Smooth's Home panel and use **AI** to bring the island forward. To start the full shell, quit the trial, then run **SmoothAI.exe** without arguments. Use **Start.cmd** too if you want the island. The native shell and the island quit independently.
-5. To stop the native shell from its folder, use `.\SmoothAI.exe --quit`. If needed, use `.\SmoothAI.exe --restore` to request taskbar restoration. Use the tray icon to quit the island.
+To build locally on Windows 11 x64, install [Node.js 24 x64](https://nodejs.org/), [Rust MSVC](https://rustup.rs/) 1.90 or newer and [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with **Desktop development with C++** and a Windows SDK. For the installer, add [Inno Setup 6](https://jrsoftware.org/isdl.php). Set `ISCC` to the full path of `ISCC.exe` if installed in a custom location.
 
-This fork uses separate application names for the normal settings paths. Leave `SMOOTH_HOME` unset to avoid sharing an overridden data directory. The portable fork omits the upstream single-file installer and updater. To remove it, turn off optional startup in the shell, quit both parts and remove the extracted folder when you no longer need it. Island preferences live under the Electron user-data folder, normally `%APPDATA%\Smooth AI Island`. Rust settings use `%LOCALAPPDATA%\Smooth AI`. Do not delete user data unless you want to discard it.
+1. Quit any old copy. Extract the source and open **Build.cmd** in the project root. The first build downloads Rust dependencies and verifies the Electron runtime archive. No npm install is needed for packaging.
+2. Open `out\Smoothfy\Smoothfy.exe` to run the portable app. Treat this folder as generated output. Each build replaces it. With Inno Setup installed you also get `out\Smoothfy-Setup-x64.exe` and its checksum. To require an installer in automation, run `node packaging/build.cjs --require-setup`.
+3. To build only the two Rust programs for the source launcher, use `.\Build.cmd --native-only`. This keeps the original workflow for **Try-Shell.cmd**.
+
+### Optional Rust taskbar
+
+Quit the original Smooth before starting another taskbar. From the folder containing the binaries, `.\SmoothAI.exe --try` keeps the Windows taskbar visible, and `.\SmoothAI.exe` starts the replacement. The **AI** button and `.\SmoothAI.exe --island` open the desktop companion. In a source checkout, run **Start.cmd** once first to prepare the runtime.
+
+The taskbar and island quit independently. Use `.\SmoothAI.exe --quit` to exit the taskbar and `.\SmoothAI.exe --restore` to request Windows taskbar restoration if needed. Turn off any optional shell autostart before removing the program.
+
+This fork uses separate application names for the normal settings paths. Leave `SMOOTH_HOME` unset to avoid sharing an overridden data directory. To remove the portable edition, quit both parts and remove the extracted folder when you no longer need it. Island preferences live under the Electron user-data folder, normally `%APPDATA%\Smooth AI Island`. Rust settings use `%LOCALAPPDATA%\Smooth AI`. Do not delete user data unless you want to discard it.
 
 ## 5 · Controls and limits
 

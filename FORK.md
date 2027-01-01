@@ -5,7 +5,7 @@ Modified 2027-01-01. Based on [fursonek/smooth v0.7.1](https://github.com/furson
 ## Native changes
 
 - `crates/core/src/lib.rs` and the shell install metadata use a separate application identity for settings and startup.
-- The shell home and settings views add a Studio action. The dispatcher opens the included companion using an explicit path. `--island` is also available. The fork is portable. It disables upstream self-updates and single-file installer commands to avoid losing the companion or replacing the original install.
+- The shell home and settings views add a Studio action. The dispatcher opens the included companion using an explicit path. `--island` is also available. The packaged shell also recognizes the adjacent Smoothfy.exe. The fork disables upstream self-updates and single-file installer commands to avoid losing the companion or replacing the original install.
 - `crates/platform/src/lib.rs` makes the existing GPU module public. The new console binary `smooth-sensors` shares Smooth's Windows counters and media-session adapter. It communicates with the island over inherited standard I/O using one JSON object per line. It exits when its input pipe closes.
 - The helper accepts a GPU sample request and the finite transport operations toggle, previous, next, seek and source. It returns device readings and media events. No shell strings or file operations are accepted in this protocol.
 
@@ -25,4 +25,4 @@ The user interface in `island/ui` is shared with the separate HTML simulation. T
 
 The Node suite exercises the filesystem against disposable files, mock model responses, hidden and linked paths, single-use approval, expiry, stale writes, undo, ZIP parsing, manifest validation, GPU parsing and LRC handling. Controller tests use a small DOM double. They check generated view content and transitions, not pixels. Windows CI exercises the PowerShell monitor, connection to Windows media, and session selection with test players. The Electron test uses a temporary desktop, injected focus events and a simulated track. A real Spotify login, actual speakers, Windows shell behavior on the target PC, GPU sensors and model inference need on-device checks.
 
-The new source is distributed under GPL-3.0-only. Retain the licenses of the original project and its component crates. The launcher downloads Electron separately and keeps its accompanying files intact.
+The new source is distributed under GPL-3.0-only. Retain the licenses of the original project and its component crates. The source launcher downloads Electron separately. The Windows x64 installer and portable app bundle the verified Electron runtime and retain its license and Chromium notices. CI includes the source snapshot and component licenses in Smoothfy-source.zip.

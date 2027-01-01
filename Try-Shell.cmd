@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 if not exist "SmoothAI.exe" (
-  echo Run Build.cmd once before trying the modified shell. Start.cmd also works without a build.
+  echo Run Build.cmd --native-only once before trying the modified shell. Start.cmd also works without a build.
   pause
   exit /b 1
 )

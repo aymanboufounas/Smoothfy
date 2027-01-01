@@ -17,5 +17,5 @@ Use a disposable project folder and leave the original Windows taskbar visible u
 - [ ] With Ollama stopped, check that Replace still works. With a trusted local model, try Ask and Edit on the example.
 - [ ] Try a local audio file and matching LRC. Scrub forward and back. Check that highlighting follows playback.
 - [ ] Enable, reorder and import a widget. Restart. Confirm your preferences persist.
-- [ ] Quit the companion, run Build.cmd, exit original Smooth and open Try-Shell.cmd. The native AI button should show the existing island. Compare Performance with Task Manager, allowing for different sampling. Start a Windows media session and test supported buttons.
+- [ ] Quit the companion, run `Build.cmd --native-only`, exit original Smooth and open Try-Shell.cmd. The native AI button should show the existing island. Compare Performance with Task Manager, allowing for different sampling. Start a Windows media session and test supported buttons.
 - [ ] Close both components. Confirm the normal taskbar and shortcuts are still available.
