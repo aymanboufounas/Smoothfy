@@ -1,0 +1,11 @@
+{
+  "name": "smooth-ai-island",
+  "productName": "Smooth AI Island",
+  "version": "0.1.0",
+  "description": "Local top island and glass shelf for Smooth AI on Windows",
+  "main": "main.cjs",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {"start": "electron .", "test": "node --test"},
+  "devDependencies": {"electron": "45.8.3"}
+}

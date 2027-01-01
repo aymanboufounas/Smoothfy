@@ -1,0 +1,8 @@
+/target/
+*.pdb
+/out/
+/runtime/
+/island/node_modules/
+/SmoothAI.exe
+/smooth-sensors.exe
+*.zip

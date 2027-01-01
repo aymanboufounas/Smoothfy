@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Smooth AI · Top Island</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="desktop">
+  <div id="stage">
+    <main id="island" aria-label="Smooth AI">
+      <button id="mini" data-act="expand" aria-label="Open Smooth AI"><span class="eyes"></span><span id="miniText"></span><span class="equalizer"></span></button>
+      <div id="full">
+        <header>
+          <nav id="nav" aria-label="Island views"></nav>
+          <div class="actions">
+            <button data-act="lock" id="lock" aria-label="Keep open" title="Keep open"></button>
+            <button data-act="collapse" aria-label="Collapse" title="Collapse · Esc" data-icon="min"></button>
+          </div>
+        </header>
+        <div id="view"></div>
+        <div id="status" role="status" hidden></div>
+      </div>
+    </main>
+  </div>
+  <aside id="shelf" aria-label="Glass shelf"></aside>
+  <footer id="demobar"><span><i></i> Interactive preview <em>·</em> Sample data</span><button data-act="demoEdit">Try file approval <i data-icon="arrow"></i></button></footer>
+</div>
+<audio id="audio" preload="metadata"></audio>
+<input id="tracks" type="file" accept="audio/*,.lrc" multiple hidden>
+<input id="lyrics" type="file" accept=".lrc" hidden>
+<input id="manifest" type="file" accept=".json" hidden>
+<script src="format.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
