@@ -21,3 +21,9 @@ jobs:
       - name: Test desktop, Windows bridge and offline mode
         working-directory: island
         run: node --test
+      - name: Test the real Electron windows on a temporary desktop
+        working-directory: island
+        run: |
+          npm install --no-package-lock --no-fund --no-audit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/cli.js smoke/windows.cjs
