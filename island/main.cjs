@@ -5,7 +5,8 @@ const {pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process');
 const {randomUUID}=require('node:crypto');
 const {Workspace}=require('./lib/workspace.cjs');
-const model=require('./lib/model.cjs'), plugins=require('./lib/plugins.cjs');
+const offline=process.env.SMOOTHFY_OFFLINE==='1';
+const model=offline?null:require('./lib/model.cjs'), plugins=require('./lib/plugins.cjs');
 const {describe}=require('./lib/shelf.cjs');
 const {Sensors}=require('./lib/sensors.cjs');
 app.setName('Smooth AI Island');
@@ -94,7 +95,7 @@ async function handle(event,name,arg){
   if(name==='shape'){setShape(win,arg);return true}
   if(asking && ['ask','project','file','replace','undo','decide','example'].includes(name))throw Error('Wait for the current request.');
   if(name==='init'){
-    const data={pins:shelfCache,visible:state.showShelf,widgets:[],project:null};
+    const data={offline,pins:shelfCache,visible:state.showShelf,widgets:[],project:null};
     if(role==='panel')Object.assign(data,{widgets,imported:state.imported.map(w=>w.id),project:space.info(),track:lastTrack,stats:lastStats});
     return data;
   }
@@ -149,8 +150,9 @@ async function handle(event,name,arg){
     case 'info':return space.info();
     case 'folder':if(space.root){if(!fs.statSync(space.root).isDirectory()||fs.realpathSync.native(space.root)!==space.root)throw Error('Project unavailable.'); const err=await shell.openPath(space.root);if(err)throw Error(err)}return true;
     case 'code':case 'terminal':return tool(name);
-    case 'models':return model.models();
+    case 'models':return offline?[]:model.models();
     case 'ask':{
+      if(offline)throw Error('AI is disabled for offline testing.');
       if(asking)throw Error('One request is already running.');asking=true;
       try{
         const r=await model.ask(space,arg);

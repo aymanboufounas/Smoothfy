@@ -2,7 +2,7 @@
 // These are view/controller unit tests with a minimal DOM double. No browser is needed.
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-function ui(role='demo'){
+function ui(role='demo',offline=false){
   const elements=new Map();
   const box=key=>{
     if(!elements.has(key))elements.set(key,{
@@ -18,7 +18,7 @@ function ui(role='demo'){
   const studio=role==='demo'?undefined:{
     listen(){},async invoke(name,data){
       calls.push([name,data]);
-      if(name==='init')return {visible:true,widgets:[],pins:[],project:null,stats:{cards:[],ram:40,cpu:10}};
+      if(name==='init')return {offline,visible:true,widgets:[],pins:[],project:null,stats:{cards:[],ram:40,cpu:10}};
       if(name==='models')return ['example'];
     }
   };
@@ -71,4 +71,16 @@ test('file review highlights changed text and escapes HTML and directional overr
   assert.ok(diff.before.includes('<mark>hello</mark>'));
   assert.ok(diff.after.includes('&lt;script&gt;[U+202E]'));
   assert.ok(!diff.after.includes('<script>'));
+});
+
+test('offline Assistant and developer shortcut skip model discovery',async()=>{
+  const {run,html,calls}=ui('panel',true);
+  await new Promise(setImmediate);
+  run("go('ai')");
+  assert.match(html(),/Open the included homepage/);
+  assert.match(html(),/Offline · Replace/);
+  await run("onAction('edit')");
+  assert.match(html(),/Exact text to find/);
+  assert.doesNotMatch(html(),/Ollama/);
+  assert.ok(!calls.some(([name])=>name==='models'||name==='ask'));
 });

@@ -35,7 +35,7 @@ const tabs={home:'Home',ai:'Assistant',music:'Music',dev:'Workspace',gpu:'Perfor
 const preset={theme:'violet',motion:'soft',auto:!demo,pinned:false,enabled:['casablanca','graphics','memory']};
 let pref={...preset};
 try{Object.assign(pref,JSON.parse(localStorage.getItem('smooth-pref')||'{}'))}catch{}
-let tab='home',closed=false,pins=[],visible=true,widgets=[],project=null,review=null,models=[],mode='chat',modelName='',promptText='',answer='',busy=false,hover=false,selected='',timer,noticeTimer,openTimer;
+let offline=false,tab='home',closed=false,pins=[],visible=true,widgets=[],project=null,review=null,models=[],mode='chat',modelName='',promptText='',answer='',busy=false,hover=false,selected='',timer,noticeTimer,openTimer;
 let stats={cpu:null,ram:null,ready:false,cards:[]}, histories=new Map(),historyCPU=[],historyRam=[];
 let tracks=[],index=0,windowsTrack=null,source=demo?'sample':'local',lrc=[],lyricName='',repeat=false,samplePlaying=false,sampleAt=67,stamp=Date.now(),lastLine=-2,imported=new Set();
 const sampleFile='<main>\n  <h1>Find a space near you.</h1>\n</main>\n';
@@ -141,7 +141,7 @@ function go(next){
   if(!Object.hasOwn(tabs,next))return;
   if(review&&next!=='ai')return notify('Review the pending change first.');
   expand();tab=next;draw();dismissLater();
-  if(tab==='ai'&&!demo&&!review&&!models.length&&!busy)refreshModels();
+  if(tab==='ai'&&!offline&&!demo&&!review&&!models.length&&!busy)refreshModels();
 }
 island.addEventListener('mouseenter',()=>{hover=true;clearTimeout(timer);if(closed)openTimer=setTimeout(expand,190)});
 island.addEventListener('mouseleave',()=>{hover=false;clearTimeout(openTimer);dismissLater()});
@@ -368,7 +368,7 @@ function assistant(){
      <div class="grid2"><div><h3>Current</h3><pre dir="ltr">${diff.before}</pre></div><div><h3 class="accent">Proposed</h3><pre dir="ltr">${diff.after}</pre></div></div>
      <div class="between padTop"><small>${demo?'Preview only · no disk access':'One file · one approval · expires in 10 min'}</small><div class="row">${btn('deny','Deny','close') }${btn('allow','Allow','check','warn')}</div></div></section>`;
   const edit=mode!=='chat',p=project;
-  return `<section class="content"><div class="between"><h2>Assistant</h2><div class="seg">${Object.entries({chat:'Ask',edit:'Edit file',replace:'Replace'}).map(([k,t])=>btn('mode',t,'',mode===k?'on':'',k,busy)).join('')}</div></div>
+  return `<section class="content"><div class="between"><h2>Assistant</h2><div class="seg">${Object.entries(offline?{replace:'Offline · Replace'}:{chat:'Ask',edit:'Edit file',replace:'Replace'}).map(([k,t])=>btn('mode',t,'',mode===k?'on':'',k,busy)).join('')}</div></div>
    <div class="stack">
     ${mode!=='replace'?`<div class="between"><div class="line"><span class="stamp">${icon('ai')}</span><div><h3>${demo?'Preview':models.length?'Ollama · local':'Ollama unavailable'}</h3>
      <small>${demo?'Try an approval below':models.length?'127.0.0.1 · 11434':'Start Ollama with a local model'}</small></div></div><div class="line">
@@ -452,8 +452,8 @@ async function onAction(a,v){
     }
     case 'project':case 'file':case 'info':project=await invoke(a);example=false;answer='';draw();return;
     case 'models':return refreshModels();
-    case 'mode':mode=v;answer='';draw();return;
-    case 'edit':mode='edit';answer='';return go('ai');
+    case 'mode':mode=offline?'replace':v;answer='';draw();return;
+    case 'edit':mode=offline?'replace':'edit';answer='';return go('ai');
     case 'demoEdit':if(demo)setReview(demoReview().review);return;
     case 'ask':{
       if(busy)return;
@@ -548,6 +548,8 @@ async function start(){
   if(demo)demoData();
   else{
     const initial=await invoke('init');
+    offline=!!initial.offline;
+    if(offline)mode='replace';
     ({project,widgets,pins,visible}=initial);imported=new Set(initial.imported||[]);
     if(initial.track)signal({track:initial.track});
     if(initial.stats)stats=initial.stats;

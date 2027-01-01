@@ -4,6 +4,12 @@ Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/t
 
 **Build status** · Source distribution. The archive contains no Windows executable, preinstalled model or audio. The Node tests were run on Linux. A Windows build, real GPU, real media session, real Ollama service and live window behavior still need Windows validation. See [FORK.md](FORK.md) for the architecture, provenance and test scope.
 
+## Test without Ollama on Windows 11
+
+Extract the ZIP and double-click **Test-Offline.cmd**. Quit any running Smooth AI instance from the tray first. The first launch still needs internet for the verified Electron download described below. No model, Node.js installation or Rust build is required.
+
+Open **Assistant → Open the included homepage.html example → Propose edit**. Try **Deny** first. To test a real write to the example, propose it again and choose **Allow**. Use **Undo → Allow** to restore it. This mode uses exact text replacement and skips all Ollama requests. For AI chat later, quit from the tray and run **Start.cmd**.
+
 ## 1 · Try the top island
 
 1. Extract the entire ZIP to a writable local folder, for example `C:\Users\Ayman\SmoothAI`. Keep the files together.
