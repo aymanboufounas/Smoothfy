@@ -84,3 +84,45 @@ test('offline Assistant and developer shortcut skip model discovery',async()=>{
   assert.doesNotMatch(html(),/Ollama/);
   assert.ok(!calls.some(([name])=>name==='models'||name==='ask'));
 });
+
+test('offline music defaults to the Windows session and respects explicit local selection',async()=>{
+  const {run,calls,html}=ui('panel',true);await new Promise(setImmediate);
+  run("go('music');signal({media:'ready',track:{title:'My song',artist:'Artist',spotify:true,at:5,duration:20,playing:true,sources:2,index:0}})");
+  assert.match(html(),/Spotify/);assert.match(html(),/My song/);
+  assert.match(html(),/Next app/);
+  await run("onAction('transport','toggle')");
+  assert.equal(calls.find(([k])=>k==='media')[1].op,'toggle');
+  run("setSource('local');signal({track:{title:'Background',spotify:true}})");
+  assert.doesNotMatch(html(),/Background/);
+  run("setSource('windows');signal({track:null})");
+  assert.match(html(),/Start a track in Spotify/);
+  assert.ok(!calls.some(([k])=>k==='models'));
+});
+test('pointer leave closes quickly, re-entry cancels it and no decision is submitted',async()=>{
+  const {run,calls}=ui('panel',true);await new Promise(setImmediate);
+  assert.ok(run('closed'));
+  run("let callback,wait;setTimeout=(fn,ms)=>{callback=fn;wait=ms};clearTimeout=()=>callback=null");
+  run("expand();hover=true;leaveIsland()");
+  assert.equal(run('wait'),160);
+  run('hover=true;callback()');assert.ok(!run('closed'));
+  run("setReview({id:'pending',before:'a',after:'b'});leaveIsland();callback()");
+  assert.ok(run('closed'));assert.equal(run('review.id'),'pending');
+  await run("onAction('expand')");
+  assert.ok(!run('closed'));assert.ok(!calls.some(([name])=>name==='decide'));
+  run("signal({away:true})");assert.ok(run('closed'));assert.equal(run('review.id'),'pending');
+});
+test('dock pages apps, escapes labels and sends only the chosen identifier',async()=>{
+  const {box,run,calls}=ui('shelf');await new Promise(setImmediate);
+  run("signal({pins:[],apps:Array.from({length:9},(_,i)=>({id:'id'+i,name:'App<'+i+'>'}))})");
+  const dock=()=>box('#shelf').innerHTML;
+  assert.match(dock(),/App&lt;0&gt;/);assert.doesNotMatch(dock(),/id8/);
+  await run("onAction('appPage')");
+  assert.match(dock(),/id8/);assert.doesNotMatch(dock(),/id0/);
+  await run("onAction('launch','id8')");assert.deepEqual(calls.at(-1),['launch','id8']);
+});
+test('desktop glance shows the Windows player and measured values',async()=>{
+  const {box,run}=ui('glance',true);await new Promise(setImmediate);
+  run("signal({track:{title:'Track',artist:'Music app',playing:true}})");
+  const html=box('#glance').innerHTML;
+  assert.match(html,/Music app/);assert.match(html,/Pause/);assert.match(html,/40%/);
+});

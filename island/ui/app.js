@@ -35,9 +35,10 @@ const tabs={home:'Home',ai:'Assistant',music:'Music',dev:'Workspace',gpu:'Perfor
 const preset={theme:'violet',motion:'soft',auto:!demo,pinned:false,enabled:['casablanca','graphics','memory']};
 let pref={...preset};
 try{Object.assign(pref,JSON.parse(localStorage.getItem('smooth-pref')||'{}'))}catch{}
+let apps=[],filePage=0,appPage=0,discover=true,glance=true,excluded=0,listMode='files',media='connecting';
 let offline=false,tab='home',closed=false,pins=[],visible=true,widgets=[],project=null,review=null,models=[],mode='chat',modelName='',promptText='',answer='',busy=false,hover=false,selected='',timer,noticeTimer,openTimer;
 let stats={cpu:null,ram:null,ready:false,cards:[]}, histories=new Map(),historyCPU=[],historyRam=[];
-let tracks=[],index=0,windowsTrack=null,source=demo?'sample':'local',lrc=[],lyricName='',repeat=false,samplePlaying=false,sampleAt=67,stamp=Date.now(),lastLine=-2,imported=new Set();
+let tracks=[],index=0,windowsTrack=null,source=demo?'sample':'windows',lrc=[],lyricName='',repeat=false,samplePlaying=false,sampleAt=67,stamp=Date.now(),lastLine=-2,imported=new Set();
 const sampleFile='<main>\n  <h1>Find a space near you.</h1>\n</main>\n';
 let demoFile=sampleFile,demoUndo=null,example=false;
 const invoke=(name,data)=>demo?previewAction(name,data):window.studio.invoke(name,data);
@@ -92,25 +93,26 @@ function demoReview(){
   return {review:{id:'preview',path:'GarageShare / homepage.html',before:demoFile,after:demoFile===sampleFile?demoFile.replace('Find a space near you.','Park closer to home.'):sampleFile,reason:'Update the headline · preview only, no file is written'}};
 }
 function notify(text){
-  if(role==='shelf')return;
-  const el=$('#status');el.textContent=String(text).replace(/^Error invoking remote method.*?Error: /,'');el.hidden=false;
-  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el.hidden=true,5200);size();
+  if(role==='glance'){invoke('showTab','music');return}
+  const el=role==='shelf'?$('#shelfStatus'):$('#status');
+  if(!el)return;el.textContent=String(text).replace(/^Error invoking remote method.*?Error: /,'');el.hidden=false;
+  clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{el.hidden=true;shape()},4000);size();shape();
 }
 function fail(e){notify(e.message||e)}
 let lastShape='';
 function shape(){
   if(demo)return;
-  const nodes=role==='shelf'?[...shelf.children]:[island];
+  const nodes=role==='shelf'?[...shelf.children].filter(n=>!n.hidden):role==='glance'?[...$('#glance').children]:[island];
   const boxes=nodes.map(n=>{
     const r=n.getBoundingClientRect(),p=n.classList.contains('pin')?17:5;
-    const high=n.classList.contains('pin')?114:6;
+    const high=n.matches(':hover,:focus-within')?(n.classList.contains('pin')?114:n.classList.contains('dock')?52:6):6;
     return {x:r.x-p,y:r.y-high,width:r.width+p*2,height:r.height+high+8};
   });
   const sig=JSON.stringify(boxes);
   if(sig!==lastShape){lastShape=sig;invoke('shape',boxes).catch(()=>{})}
 }
 function size(){
-  if(role==='shelf')return;
+  if(role==='shelf'||role==='glance')return;
   if(!closed)island.style.height=Math.ceil($('#full').getBoundingClientRect().height+2)+'px';
   shape();
 }
@@ -118,44 +120,65 @@ function hydrate(){
   theme();document.querySelectorAll('[data-icon]').forEach(n=>n.innerHTML=icon(n.dataset.icon));
   $('#mini .equalizer').innerHTML=eq();
   if(!demo)window.studio.listen(signal);
-  if(role!=='shelf'){
+  if(role==='panel'||demo){
     new ResizeObserver(size).observe($('#full'));
     new ResizeObserver(shape).observe(island);
   }
+  if(role==='shelf'){
+    for(const key of ['pointerover','pointerout','focusin','focusout'])shelf.addEventListener(key,()=>requestAnimationFrame(shape));
+  }
   window.addEventListener('resize',()=>{size();shape()});
 }
-function dismissLater(){
+function dismissLater(delay=160){
   clearTimeout(timer);
-  if(!pref.auto||pref.pinned||closed||review||busy||hover||tab==='ai'&&promptText)return;
-  timer=setTimeout(()=>{if(!island.matches(':hover')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))collapse()},4200);
+  if(!pref.auto||pref.pinned||closed||hover)return;
+  timer=setTimeout(()=>{if(!hover&&!pref.pinned&&pref.auto)collapse()},delay);
+}
+function leaveIsland(){
+  hover=false;clearTimeout(openTimer);dismissLater();
 }
 function collapse(){
-  if(review)return notify('Allow or deny this change first.');
+  clearTimeout(timer);clearTimeout(openTimer);
   closed=true;island.classList.add('closed');island.style.height='44px';
-  $('#status').hidden=true;invoke('active',false);updateTime();shape();
+  $('#full').inert=true;$('#status').hidden=true;
+  invoke('active',false);updateTime();shape();
 }
 function expand(){
-  clearTimeout(openTimer);if(!closed)return;closed=false;island.classList.remove('closed');invoke('active',true);size();dismissLater();
+  clearTimeout(openTimer);if(!closed)return;
+  closed=false;island.classList.remove('closed');$('#full').inert=false;
+  invoke('active',true);size();updateWidgets();updateTime();dismissLater(3200);
 }
 function go(next){
   if(!Object.hasOwn(tabs,next))return;
   if(review&&next!=='ai')return notify('Review the pending change first.');
-  expand();tab=next;draw();dismissLater();
+  expand();tab=next;draw();dismissLater(3200);
   if(tab==='ai'&&!offline&&!demo&&!review&&!models.length&&!busy)refreshModels();
 }
-island.addEventListener('mouseenter',()=>{hover=true;clearTimeout(timer);if(closed)openTimer=setTimeout(expand,190)});
-island.addEventListener('mouseleave',()=>{hover=false;clearTimeout(openTimer);dismissLater()});
-island.addEventListener('focusout',dismissLater);
+island.addEventListener('mouseenter',()=>{hover=true;clearTimeout(timer);if(closed)openTimer=setTimeout(expand,110)});
+island.addEventListener('mouseleave',leaveIsland);
 document.addEventListener('keydown',e=>{
-  if(role==='shelf')return;
-  if(e.key==='Escape'){if(!review)closed?expand():collapse();else notify('Select Deny to discard the proposed edit.')}
+  if(role!=='panel'&&!demo)return;
+  if(e.key==='Escape')closed?expand():collapse();
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&document.activeElement?.id==='prompt'&&!busy&&!review)onAction('ask','').catch(fail);
 });
+function appGlyph(app){
+  return app.icon?.startsWith('data:image/png')?'<img src="'+esc(app.icon)+'" alt="">':icon('widgets');
+}
+function appButtons(list){
+  return list.map(a=>`<button class="shortcut" data-act="launch" data-value="${esc(a.id)}" aria-label="${esc(a.name)}" ${a.error?'disabled':''}>
+    ${appGlyph(a)}<span class="bubble">${esc(a.name)}</span></button>`).join('');
+}
+function pageAction(list,n,action,page){
+  return list.length<=n?'':ib(action,`Page ${page+1} of ${Math.ceil(list.length/n)} · Next`,'arrow','','cycle');
+}
 function drawShelf(){
-  if(role==='panel')return;
+  if(role!=='shelf'&&!demo)return;
   shelf.hidden=!visible;
   const tints=['#919bff','#56c2b2','#f49cc3','#fed491'];
-  shelf.innerHTML=pins.map((p,i)=>{
+  filePage%=Math.ceil(pins.length/4)||1;
+  appPage%=Math.ceil(apps.length/8)||1;
+  const start=filePage*4;
+  const row=pins.slice(start,start+4).map((p,i)=>{
     const zip=p.kind==='zip',files=p.files.slice(0,3);
     const cards=files.map(({name,thumb},j)=>`<span class="sheet" style="--i:${j};--j:${j-(files.length-1)/2}">${thumb?.startsWith('data:image/')?`<img alt="" src="${esc(thumb)}">`:`<b>${esc(name)}</b>`}</span>`).join('');
     return `<button class="pin" data-act="revealPin" data-value="${esc(p.id)}" aria-label="${esc(p.name)}">
@@ -163,14 +186,56 @@ function drawShelf(){
       <span class="pouch ${zip?'zip':''}" style="--t:${zip?'#b3c6e6':tints[i%4]}"><span class="back"></span>${cards}<span class="front"></span>${zip?'<span class="fastener"></span>':''}</span>
       <span class="name">${esc(p.name)}</span></button>`;
   }).join('')||btn('showPins','Pin a folder or ZIP','plus','addpin');
-  if(role==='shelf')shelf.insertAdjacentHTML('beforeend','<div class="handle" title="Drag shelf"></div>');
+  const dock=`<div class="dock" role="group" aria-label="Desktop apps">
+    ${ib('showPins','Manage apps and folders','widgets','','dockManage')}
+    ${apps.length?'<i class="divider"></i>':''}
+    ${appButtons(apps.slice(appPage*8,appPage*8+8))}
+    ${pageAction(apps,8,'appPage',appPage)}
+    <i class="divider"></i>${ib('showTab','Music','music','music','dockMusic')}
+    <button class="dockTime" data-act="showTab" data-value="home">${clock()}</button>
+  </div><div class="handle" title="Drag shelf"></div><span id="shelfStatus" role="status" hidden></span>`;
+  shelf.innerHTML=row+pageAction(pins,4,'filePage',filePage)+(demo?'':dock);
   requestAnimationFrame(shape);
 }
+function desktopClock(){
+  const now=new Date(),d=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
+  if(role==='shelf'){const t=$('.dockTime');if(t)t.textContent=clock();return}
+  $('#deskTime').textContent=clock();
+  $('#deskDate').textContent=d;
+}
+function glanceView(){
+  const t=current();
+  const meters=['cpu','ram','gpu'].map(k=>{
+    const n=metrics()[k];
+    return `<span><b>${unit(k,n)}</b><i><u style="width:${Math.min(100,Math.max(0,n||0))}%"></u></i>${k.toUpperCase()}</span>`;
+  }).join('');
+  $('#glance').innerHTML=`<button class="glass deskClock" data-act="showTab" data-value="home"><b id="deskTime"></b><span id="deskDate"></span></button>
+    <div class="glass deskMedia">
+      <button class="miniSong" data-act="showTab" data-value="music">${cover(t)}<span><b>${esc(t.title||'Your music')}</b><small>${esc(t.artist||'Open player')}</small></span></button>
+      ${t.title?transport(true):''}
+    </div>
+    <button class="glass deskMeters" data-act="showTab" data-value="gpu">${meters}</button>`;
+  document.body.classList.toggle('idle',!t.playing);
+  desktopClock();requestAnimationFrame(shape);
+}
+function shelfData(m){
+  if(m.pins)pins=m.pins;
+  if(m.apps)apps=m.apps;
+  visible=m.visible??visible;discover=m.discover??discover;glance=m.glance??glance;excluded=m.excluded??excluded;
+}
 function signal(m){
-  if(m.pins){pins=m.pins;visible=m.visible;drawShelf();if(tab==='files')draw()}
-  if(m.open){expand();if(typeof m.open==='string'&&!review)go(m.open);dismissLater()}
+  if(m.pins){shelfData(m);drawShelf();if(role==='panel'&&['files','home','settings'].includes(tab))draw()}
+  if(role==='shelf')return;
+  if(m.away){
+    hover=false;clearTimeout(openTimer);
+    if(!pref.pinned&&pref.auto&&!closed)collapse();
+    return;
+  }
+  if(m.outside&&!closed)leaveIsland();
+  if(m.open){expand();if(typeof m.open==='string'&&!review)go(m.open);dismissLater(3200)}
   if(m.stats){
     stats=m.stats;
+    if(role==='glance'){glanceView();return}
     const add=(a,n)=>{if(n!=null){a.push(n);if(a.length>60)a.shift()}};
     add(historyCPU,stats.cpu);add(historyRam,stats.ram);
     for(const c of stats.cards){
@@ -180,13 +245,20 @@ function signal(m){
     if(tab==='gpu'&&!closed&&!$('#cards')?.matches(':focus'))performancePanel(true);
     updateWidgets();
   }
-  if('track'in m){
-    let prev=windowsTrack;
+  const changedStatus=m.media&&media!==m.media;
+  if(m.media)media=m.media;
+  if('track' in m){
+    const prev=windowsTrack;
     windowsTrack=m.track?{...m.track,stamp:Date.now()}:null;
-    if(windowsTrack&&!tracks.length)source='windows';
-    if(source==='windows'&&(prev?.title!==windowsTrack?.title||prev?.artist!==windowsTrack?.artist)){lrc=[];lyricName=''}
-    if(['music','home'].includes(tab)&&source==='windows')draw();
-  }
+    const changed=['title','artist','index','spotify'].some(k=>prev?.[k]!==windowsTrack?.[k]);
+    if(source==='windows'&&changed){lrc=[];lyricName=''}
+    const redraw=changed||['playing','sources','art','seek','next','prev','duration'].some(k=>prev?.[k]!==windowsTrack?.[k]);
+    if(role==='glance'){if(redraw)glanceView();return}
+    if(source==='windows'&&['music','home'].includes(tab)){
+      if(redraw||changedStatus)draw();else updateTime();
+    }
+  }else if(changedStatus&&role==='panel'&&tab==='music'&&source==='windows')draw();
+  if(m.mediaError)notify(m.mediaError);
 }
 function graph(values,small=false){
   const a=values.slice(small?-15:-60);
@@ -232,13 +304,14 @@ function home(){
    <button class="orbit" data-act="tab" data-value="ai" aria-label="Open assistant"><i class="spark"></i><span class="orb"><span class="eyes"></span></span><i class="spark"></i></button>
    <div class="now"><button data-act="tab" data-value="music" class="miniSong">${cover(t)}<span><b>${esc(t.title||'Your music')}</b><small>${esc(t.artist||'Choose audio')}</small></span></button>
    ${t.title?transport(true):btn('tab','Open player','music','soft padTop','music')}</div></div>
-   <div class="widgets">${chips.join('')}</div></section>`;
+   <div class="widgets">${chips.join('')}</div>
+    ${demo?'':`<div class="homeApps">${appButtons(apps.slice(0,8))}${ib('tab','Manage apps','plus','files','dockManage')}</div>`}</section>`;
 }
 function current(){
   if(source==='sample')return {title:'Violet hour',artist:'Silent preview',duration:214,playing:samplePlaying,seek:true,at:sampleAt+(samplePlaying?(Date.now()-stamp)/1000:0)};
   if(source==='windows'){
     const t=windowsTrack;
-    if(t)return {...t,at:t.at+(t.playing?(Date.now()-t.stamp)/1000:0)};
+    if(t)return {...t,at:Math.min(t.duration||Infinity,(t.at||0)+(t.playing?(Date.now()-t.stamp)/1000:0))};
     return {};
   }
   return tracks.length?{title:tracks[index].title,artist:`Local audio · ${index+1} / ${tracks.length}`,playing:!audio.paused,seek:true,at:audio.currentTime,duration:audio.duration}:{};
@@ -253,9 +326,10 @@ function transport(compact=false){
 }
 function player(){
   const t=current(),win=source==='windows';
-  return `<section class="content"><div class="between"><div class="seg">${['local','windows',...(demo?['sample']:[])].map(s=>btn('source',{local:'Local',windows:'Windows',sample:'Preview'}[s],'',s===source?'on':'',s)).join('')}</div>
-    ${win&&t.sources>1?btn('session','Next app','next'):btn('tracks','Add audio','plus')}</div>
-    <div class="player"><div class="center">${cover(t)}<h3 class="clamp padTop">${esc(t.title||'No track playing')}</h3><small class="clamp">${esc(t.artist||(win?(stats.ready?'Start a Windows player':'Build the native helper first'):'Add local audio files'))}</small>
+  const status=media==='ready'||stats.ready?'Start a track in Spotify and return to the desktop':media==='unavailable'?'Windows media unavailable · try Local':'Connecting to Windows media…';
+  return `<section class="content"><div class="between"><div class="seg">${['local','windows',...(demo?['sample']:[])].map(s=>btn('source',{local:'Local',windows:windowsTrack?.spotify?'Spotify':'Windows',sample:'Preview'}[s],'',s===source?'on':'',s)).join('')}</div>
+    ${win?(t.sources>1?btn('session','Next app','next'):!t.spotify&&!demo?btn('spotify','Open Spotify','music'):btn('tracks','Add audio','plus')):btn('tracks','Add audio','plus')}</div>
+    <div class="player"><div class="center">${cover(t)}<h3 class="clamp padTop">${esc(t.title||'No track playing')}</h3><small class="clamp">${esc(t.artist||(win?(status):'Add local audio files'))}</small>
     <input type="range" class="padTop" id="seek" min="0" step=".1" aria-label="Position" max="${t.duration||1}" value="${t.at||0}" ${t.seek&&t.duration?'':'disabled'}>
     <div class="between times"><span id="elapsed">0:00</span><span id="length">${time(t.duration)}</span></div>${transport()}
     ${source==='local'?`<div class="line">${icon('volume')}<input type="range" id="volume" min="0" max="1" step=".02" value="${audio.volume}" aria-label="Volume">${ib('repeat','Repeat this track','refresh','',repeat?'icon accent':'icon')}</div>`:''}
@@ -267,7 +341,7 @@ function player(){
 function updateTime(){
   const t=current();
   if(source==='sample'&&samplePlaying&&t.at>=t.duration){sampleAt=0;stamp=Date.now()}
-  $('#miniText').textContent=busy?'Thinking…':t.playing?t.title:clock();
+  $('#miniText').textContent=review?'Review edit':busy?'Thinking…':t.playing?t.title:clock();
   document.body.classList.toggle('idle',!t.playing);
   if(closed)return;
   if($('#clock')){
@@ -341,13 +415,20 @@ function developer(){
     '<div class="card"><h3>Open a local folder</h3><p>See its branch and files, open a terminal, or choose one file for the assistant. No folder is sent to the model.</p></div>'}</div></section>`;
 }
 function filesView(){
-  return `<section class="content"><div class="between"><div><div class="eyebrow">Glass shelf</div><h2>Folders & archives</h2></div><div class="line">${ib('refreshPins','Refresh','refresh') }${toggle('shelf','Show shelf',visible)}</div></div>
-    <p class="hint">Hover over a pin to peek inside. ZIP previews stay compressed on disk.</p>
-    <div class="stack">${pins.map(p=>`<div class="card between"><div class="line grow"><span class="stamp">${icon(p.kind==='zip'?'zip':'files')}</span><div class="grow"><h3 class="clamp">${esc(p.name)}</h3>
-    <small class="clamp">${esc(p.error||p.files.map(x=>x.name).join(' · ')||'Empty')}</small></div></div><span class="tag">${p.count>=5000?'5000+':p.count}</span>
-    ${ib('revealPin','Show in Explorer','arrow',p.id)}${ib('removePin','Unpin','close',p.id)}</div>`).join('')}</div>
-    <div class="toolbar padTop">${btn('addPin','Pin folder','files','primary','folder',pins.length>=4)}${btn('addPin','Pin ZIP','zip','soft','zip',pins.length>=4)}${btn('resetPosition','Recenter','refresh','link')}</div>
-    <p class="hint">Up to four pins and twelve names per pin. Removing a pin leaves your files in place.</p></section>`;
+  const showApps=listMode==='apps';
+  const list=showApps?apps:pins;
+  const options=demo?'':`<div class="seg">${btn('listMode','Apps · '+apps.length,'',showApps?'on':'','apps')}${btn('listMode','Folders & ZIPs · '+pins.length,'',showApps?'':'on','files')}</div>`;
+  return `<section class="content"><div class="between"><div><div class="eyebrow">Desktop</div><h2>Apps & folders</h2></div>
+    <div class="line">${ib('refreshPins','Refresh desktop','refresh')}${toggle('shelf','Show dock and folders',visible)}</div></div>
+    <div class="toolbar padTop">${demo?'':btn('addPin','Pin app','plus','primary','app')}${btn('addPin','Pin folder','files','soft','folder')}${btn('addPin','Pin ZIP','zip','soft','zip')}${btn('resetPosition','Recenter','refresh','link')}</div>
+    <div class="between padTop">${options}${excluded?btn('restore','Restore hidden items','','link'):''}</div>
+    <div class="deskList">${list.map(p=>`<div class="line pillrow">
+      <span class="stamp">${showApps?appGlyph(p):icon(p.kind==='zip'?'zip':'files')}</span>
+      <div class="grow"><h3 class="clamp">${esc(p.name)}</h3><small class="clamp">${esc(showApps?p.error?'Unavailable':p.auto?'Desktop app':'Pinned app':p.error||p.files.map(x=>x.name).join(' · ')||'Empty')}</small></div>
+      ${demo?'':ib('first','Move to front','up',p.id)}
+      ${ib(showApps?'launch':'revealPin',showApps?'Launch':'Show in Explorer','arrow',p.id,'icon',showApps&&p.error)}
+      ${ib('removePin','Hide from desktop dock','close',p.id)}</div>`).join('')||'<p class="hint">Pin a trusted app, folder or ZIP to show it here.</p>'}</div>
+    <p class="hint">Use ↑ to put an item first. Hiding an item here keeps it on disk.</p></section>`;
 }
 function differences(original,updated){
   const old=original.split(/\r?\n/),next=updated.split(/\r?\n/);
@@ -397,16 +478,18 @@ function widgetPanel(){
 }
 function settings(){
   const segment=(a,o)=>`<div class="seg">${Object.entries(o).map(([v,t])=>btn(a,t,'',pref[a]===v?'on':'',v)).join('')}</div>`;
-  return `<section class="content"><div class="between"><h2>Settings</h2><span class="tag">Smooth AI · 0.1</span></div>
+  return `<section class="content"><div class="between"><h2>Settings</h2><span class="tag">Smoothfy · 0.2</span></div>
     <div class="card padTop">
     <div class="between pillrow"><h3>Color</h3>${segment('theme',{violet:'Violet',ice:'Ice',rose:'Rose'})}</div>
     <div class="between pillrow"><h3>Motion</h3>${segment('motion',{soft:'Soft',spring:'Spring',off:'Off'})}</div>
-    <div class="between pillrow"><div><h3>Auto-collapse</h3><small>After four seconds away, unless pinned</small></div>${toggle('auto','Auto-collapse',pref.auto)}</div>
-    <div class="between pillrow"><div><h3>Glass shelf</h3><small>Use the small handle below it to move it</small></div>${toggle('shelf','Show shelf',visible)}</div>
-    </div><div class="between padTop"><small>${demo?'This preview uses sample data and never edits files.':'Ctrl + Alt + Space to open · Esc to collapse'}</small>${btn('quit',demo?'Collapse':'Quit island','power')}</div></section>`;
+    <div class="between pillrow"><div><h3>Auto-collapse</h3><small>When the pointer leaves, unless pinned</small></div>${toggle('auto','Auto-collapse',pref.auto)}</div>
+    <div class="between pillrow"><div><h3>Dock & glass folders</h3><small>Drag the handle below the dock to move it</small></div>${toggle('shelf','Show shelf',visible)}</div>
+    ${demo?'':`<div class="between pillrow"><div><h3>Desktop items</h3><small>Include local apps, folders and ZIPs from Desktop</small></div>${toggle('discover','Desktop items',discover)}</div>
+    <div class="between pillrow"><div><h3>Desktop widgets</h3><small>Clock, Windows player and system meters</small></div>${toggle('glance','Desktop widgets',glance)}</div>`}
+    </div>${demo?'':'<p class="hint">Desktop only · Win + D to return. For a clean layout, right-click the desktop → View → uncheck Show desktop icons.</p>'}<div class="between padTop"><small>${demo?'This preview uses sample data and never edits files.':'Ctrl + Alt + Space to open · Esc to collapse'}</small>${btn('quit',demo?'Collapse':'Quit island','power')}</div></section>`;
 }
 function draw(){
-  if(role==='shelf')return;
+  if(role==='shelf'||role==='glance')return;
   $('#nav').innerHTML=Object.entries(tabs).map(([id,t])=>`<button class="${id===tab?'selected':''}" data-act="tab" data-value="${id}" aria-label="${t}" aria-pressed="${tab===id}" title="${t}">${icon(id)}${id===tab?`<span>${t}</span>`:''}</button>`).join('');
   island.classList.toggle('review',!!review);$('#status').hidden=true;
   if(tab==='gpu')performancePanel();else view.innerHTML=({home,dev:developer,ai:assistant,music:player,files:filesView,widgets:widgetPanel,settings})[tab]();
@@ -435,7 +518,7 @@ function setReview(r){
   review=r;clearTimeout(timer);tab='ai';expand();draw();
 }
 async function onAction(a,v){
-  if(review&&!['allow','deny'].includes(a))return notify('Review this change first.');
+  if(review&&!['allow','deny','expand','collapse','lock'].includes(a))return notify('Review this change first.');
   switch(a){
     case 'expand':return expand();
     case 'collapse':return collapse();
@@ -443,9 +526,17 @@ async function onAction(a,v){
     case 'lock':pref.pinned=!pref.pinned;theme();dismissLater();notify(pref.pinned?'Island pinned open':'Island unpinned');return;
     case 'theme':case 'motion':pref[a]=v;theme();draw();return;
     case 'auto':pref.auto=!pref.auto;theme();draw();dismissLater();return;
-    case 'quit':case 'resetPosition':case 'folder':case 'code':case 'terminal':case 'showPins':case 'revealPin':return invoke(a,v);
-    case 'shelf':{const result=await invoke('shelf',!visible);if(result)visible=result.visible;draw();return}
-    case 'addPin':case 'removePin':case 'refreshPins':await invoke(a,v);draw();return;
+    case 'appPage':appPage++;drawShelf();return;
+    case 'filePage':filePage++;drawShelf();return;
+    case 'listMode':listMode=v;draw();return;
+    case 'spotify':case 'launch':case 'showTab':case 'quit':case 'resetPosition':case 'folder':case 'code':case 'terminal':case 'showPins':case 'revealPin':return invoke(a,v);
+    case 'glance':case 'discover':case 'shelf':{
+      const result=await invoke(a,!({shelf:visible,glance,discover})[a]);
+      if(result)shelfData(result);draw();return;
+    }
+    case 'addPin':case 'removePin':case 'refreshPins':case 'first':case 'restore':
+      if(a==='addPin')listMode=v==='app'?'apps':'files';
+      await invoke(a,v);draw();return;
     case 'example':{
       const p=await invoke('example');
       project=p;example=true;mode='replace';answer='';go('ai');return;
@@ -550,14 +641,19 @@ async function start(){
     const initial=await invoke('init');
     offline=!!initial.offline;
     if(offline)mode='replace';
-    ({project,widgets,pins,visible}=initial);imported=new Set(initial.imported||[]);
-    if(initial.track)signal({track:initial.track});
+    shelfData(initial);
+    media=initial.media||media;
+    ({project,widgets}=initial);imported=new Set(initial.imported||[]);
+    if(initial.track)windowsTrack={...initial.track,stamp:Date.now()};
     if(initial.stats)stats=initial.stats;
   }
   addNote();pref.enabled=pref.enabled.filter(id=>widgets.some(w=>w.id===id));
   drawShelf();
-  if(role==='shelf')return;
-  draw();dismissLater();
+  if(role==='shelf'){setInterval(desktopClock,10000);return}
+  if(role==='glance'){glanceView();setInterval(desktopClock,10000);return}
+  draw();
+  if(!demo&&pref.auto&&!pref.pinned)collapse();
+  else if(!demo)invoke('active',true);
   setInterval(updateTime,400);setInterval(updateWidgets,8000);
   if(demo){
     setInterval(()=>{

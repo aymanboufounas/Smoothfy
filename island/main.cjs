@@ -9,6 +9,8 @@ const offline=process.env.SMOOTHFY_OFFLINE==='1';
 const model=offline?null:require('./lib/model.cjs'), plugins=require('./lib/plugins.cjs');
 const {describe}=require('./lib/shelf.cjs');
 const {Sensors}=require('./lib/sensors.cjs');
+const {WindowsBridge,syncVisibility,layout}=require('./lib/windows.cjs');
+const {collect,appInfo,checkedApp}=require('./lib/desktop.cjs');
 app.setName('Smooth AI Island');
 if(!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -20,11 +22,60 @@ const repo=path.dirname(__dirname);
 const space=new Workspace();
 const icon=path.join(repo,'crates','shell','res','smooth.ico');
 const webURL=pathToFileURL(ui).href;
-let panel,shelf,sensors,tray,config,state,widgets,waiting=false,shelfCache=[],asking=false;
-const roles=new Map();
-let lastStats=null,lastTrack=null;
+let panel,shelf,glance,bridge,sensors,tray,config,state,widgets,waiting=false,shelfCache=[],asking=false;
+const roles=new Map(),ready=new Set();
+let desktop=false,icons=true,expanded=false,positions,media='connecting',nativeTrack=null;
+let items=[],appCache=[],generation=0,bridgeError=false;
+const allWindows=()=>[shelf,glance,panel];
+function visible(){
+  syncVisibility(shelf,ready.has(shelf),desktop&&state.showShelf);
+  syncVisibility(glance,ready.has(glance),desktop&&state.glance&&positions.space&&!(expanded&&positions.overlap));
+  syncVisibility(panel,ready.has(panel),desktop);
+}
+function onWindows(m){
+  if('desktop' in m){
+    const changed=desktop!==m.desktop;
+    desktop=m.desktop;
+    if(desktop&&icons!==m.icons){icons=m.icons;arrange()}
+    if(changed){
+      if(!desktop)tell(panel,{away:true});
+      watchPointer();
+      sensors?.setDesktop(desktop);
+    }
+    if(sensors)sensors.active=desktop&&expanded;
+    visible();
+    if(m.failed&&!bridgeError){
+      bridgeError=true;
+      dialog.showErrorBox('Smoothfy desktop unavailable','Windows PowerShell could not start the desktop monitor. The island is hidden. Quit from the tray and restart after checking Windows PowerShell and Add-Type availability.\n'+(bridge?.diagnostic||''));
+    }
+    return;
+  }
+  if(m.media)media=m.media;
+  if(media==='unavailable'&&nativeTrack)m.track=nativeTrack;
+  if('track' in m)lastTrack=m.track;
+  tell(panel,m);tell(glance,m);
+}
+
+// A fast move can skip Chromium's mouseleave on a shaped, transparent window.
+let panelBox,cursorWatch,lastStats=null,lastTrack=null;
+function watchPointer(){
+  clearInterval(cursorWatch);
+  if(!desktop||!expanded)return;
+  let wasInside=false;
+  cursorWatch=setInterval(()=>{
+    if(!panelBox||panel.isDestroyed())return;
+    const c=screen.getCursorScreenPoint(),b=panel.getBounds();
+    const x=c.x-b.x-panelBox.x,y=c.y-b.y-panelBox.y;
+    const inside=x>=0&&y>=0&&x<panelBox.width&&y<panelBox.height;
+    if(!inside&&wasInside)tell(panel,{outside:true});
+    wasInside=inside;
+  },100);
+}
 const tell=(w,msg)=>{if(w&&!w.isDestroyed()&&!w.webContents.isLoadingMainFrame())w.webContents.send('signal',msg)};
-const open=(tab)=>{if(panel&&!panel.isDestroyed()){panel.show();panel.focus();tell(panel,{open:tab||true})}};
+function open(tab){
+  if(!desktop||!ready.has(panel))return;
+  visible();panel.moveTop();tell(panel,{open:tab||true});
+}
 function save(){
   const tmp=config+'.new';
   fs.writeFileSync(tmp,JSON.stringify(state,null,2),{mode:0o600});
@@ -32,7 +83,7 @@ function save(){
 }
 function make(role,w,h,x,y) {
   const win=new BrowserWindow({x,y,width:w,height:h,frame:false,transparent:true,backgroundColor:'#00000000',
-    show:false,resizable:false,skipTaskbar:true,alwaysOnTop:role==='panel',hasShadow:false,icon,title:'Smooth AI · '+role,
+    show:false,resizable:false,skipTaskbar:true,alwaysOnTop:false,minimizable:false,maximizable:false,hasShadow:false,icon,title:'Smooth AI · '+role,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,
       webSecurity:true,allowRunningInsecureContent:false,webviewTag:false,devTools:false,spellcheck:false}});
   roles.set(win.webContents.id,role);
@@ -41,19 +92,60 @@ function make(role,w,h,x,y) {
   if(role==='panel')win.webContents.on('did-start-loading',()=>{space.cancel();waiting=false});
   win.webContents.on('will-attach-webview',e=>e.preventDefault());
   const wcId=win.webContents.id;
-  win.on('closed',()=>{roles.delete(wcId);if(role==='panel')app.quit();else shelf=null});
-  win.once('ready-to-show',()=>{if(role==='panel'||state.showShelf)win.showInactive()});
+  win.on('closed',()=>{ready.delete(win);roles.delete(wcId);if(role==='panel')app.quit()});
+  win.once('ready-to-show',()=>{ready.add(win);visible()});
   win.loadFile(ui,{query:{role}});
   return win;
 }
-function sendShelf(refresh=true){
-  if(refresh)shelfCache=state.pins.map(p=>describe(p,b=>{
-    const im=nativeImage.createFromBuffer(b); if(im.isEmpty())return '';
-    const {width,height}=im.getSize();
-    return im.resize(width>=height?{width:128}:{height:128}).toDataURL();
-  }));
-  const msg={pins:shelfCache,visible:state.showShelf};
+function thumbnail(b){
+  const im=nativeImage.createFromBuffer(b);
+  if(im.isEmpty())return '';
+  const {width,height}=im.getSize();
+  return im.resize(width>=height?{width:144}:{height:144}).toDataURL();
+}
+function sendShelf(){
+  const msg={pins:shelfCache,apps:appCache,visible:state.showShelf,discover:state.discover,glance:state.glance,excluded:state.excluded.length};
   tell(panel,msg);tell(shelf,msg);return msg;
+}
+async function refreshDesktop(){
+  const current=++generation;
+  const roots=[app.getPath('desktop')];
+  if(process.env.PUBLIC)roots.push(path.join(process.env.PUBLIC,'Desktop'));
+  const defaults=[path.join(app.getPath('appData'),'Spotify','Spotify.exe'),path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe')]
+    .filter(f=>fs.existsSync(f)).map(file=>({kind:'app',file}));
+  const next=collect(state,roots,defaults);
+  const files=next.filter(x=>x.kind!=='app').slice(0,24);
+  const previews=files.map(x=>({...describe(x,thumbnail),auto:x.auto}));
+  const names=new Set(),apps=[];
+  for(const x of next.filter(x=>x.kind==='app').slice(0,64)){
+    try{
+      const {target,name,stamp,key}=appInfo(x.file,f=>shell.readShortcutLink(f));
+      if(x.auto&&names.has(key))continue;
+      names.add(key);x.stamp=stamp;
+      apps.push({id:x.id,name,auto:x.auto,target});
+    }catch{
+      if(!x.auto)apps.push({id:x.id,name:path.parse(x.file).name,error:true});
+    }
+  }
+  // Limit concurrent Windows icon lookups. Never expose target paths to the page.
+  const results=[];
+  for(let i=0;i<apps.length;i+=6){
+    if(current!==generation)return;
+    results.push(...await Promise.all(apps.slice(i,i+6).map(async({target,...appData})=>{
+      let icon='';
+      if(target)try{icon=(await app.getFileIcon(target,{size:'large'})).toDataURL()}catch{}
+      return {...appData,icon};
+    })));
+  }
+  if(current!==generation)return;
+  items=next;shelfCache=previews;appCache=results;
+  return sendShelf();
+}
+async function launch(id){
+  if(!appCache.some(x=>x.id===id&&!x.error))throw Error('Choose an available shortcut.');
+  const f=checkedApp(items.find(p=>p.id===id),p=>shell.readShortcutLink(p));
+  const error=await shell.openPath(f);
+  if(error)throw Error(error);
 }
 function listWidgets(){
   const list=plugins.load(path.join(__dirname,'plugins'));
@@ -65,15 +157,16 @@ async function pick(title,folder,filters,defaultPath){
   if(!r.canceled)return r.filePaths[0];
 }
 function arrange(){
-  const a=screen.getPrimaryDisplay().workArea;
-  const width=Math.min(798,a.width);
-  if(panel&&!panel.isDestroyed())panel.setBounds({x:a.x+Math.round((a.width-width)/2),y:a.y,width,height:Math.min(662,a.height)});
-  if(shelf&&!shelf.isDestroyed())shelf.setBounds({x:a.x+Math.max(0,Math.round((a.width-546)/2)),y:a.y+Math.max(0,a.height-324),width:Math.min(546,a.width),height:260});
+  positions=layout(screen.getPrimaryDisplay().workArea,icons);
+  for(const w of allWindows())if(w&&!w.isDestroyed())w.setBounds(positions[roles.get(w.webContents.id)]);
 }
 function setShape(win,boxes){
-  if(!Array.isArray(boxes)||boxes.length>10)return;
+  if(!Array.isArray(boxes)||!boxes.length||boxes.length>20)return;
   const b=boxes.map(({x,y,width,height})=>({x:Math.floor(x),y:Math.floor(y),width:Math.ceil(width),height:Math.ceil(height)}));
-  if(b.every(r=>Object.values(r).every(n=>Number.isSafeInteger(n)&&Math.abs(n)<5000)))win.setShape(b);
+  if(b.every(r=>r.width>0&&r.height>0&&Object.values(r).every(n=>Number.isSafeInteger(n)&&Math.abs(n)<5000))){
+    if(win===panel)panelBox=b[0];
+    win.setShape(b);
+  }
 }
 function tool(name){
   if(!space.root||!fs.statSync(space.root).isDirectory())throw Error('Choose a project first.');
@@ -91,18 +184,25 @@ function tool(name){
 async function handle(event,name,arg){
   const role=roles.get(event.sender.id);
   if(!role||!event.senderFrame || event.senderFrame!==event.sender.mainFrame||event.senderFrame.url!==webURL+'?role='+role)throw Error('Invalid sender.');
-  const win=role==='panel'?panel:shelf;
+  const win=role==='panel'?panel:role==='glance'?glance:shelf;
   if(name==='shape'){setShape(win,arg);return true}
   if(asking && ['ask','project','file','replace','undo','decide','example'].includes(name))throw Error('Wait for the current request.');
   if(name==='init'){
-    const data={offline,pins:shelfCache,visible:state.showShelf,widgets:[],project:null};
+    const data={offline,pins:shelfCache,apps:appCache,visible:state.showShelf,discover:state.discover,glance:state.glance,excluded:state.excluded.length,widgets:[],project:null,track:lastTrack,stats:lastStats,media};
     if(role==='panel')Object.assign(data,{widgets,imported:state.imported.map(w=>w.id),project:space.info(),track:lastTrack,stats:lastStats});
     return data;
   }
   if(name==='showPins'){open('files');return true}
-  if(name==='refreshPins')return sendShelf();
+  if(name==='showTab'&&['home','gpu','music','files'].includes(arg)){open(arg);return true}
+  if(name==='media'&&role!=='shelf'){
+    if(media==='ready')bridge.command(arg);else sensors.command(arg);
+    return true;
+  }
+  if(role==='glance')throw Error('Use the island for this action.');
+  if(name==='launch')return launch(arg);
+  if(name==='refreshPins')return refreshDesktop();
   if(name==='revealPin'){
-    const pin=state.pins.find(p=>p.id===arg);
+    const pin=items.find(p=>p.id===arg&&p.kind!=='app');
     if(!pin||fs.realpathSync.native(pin.file)!==pin.file)throw Error('Re-pin this item.');
     if(pin.kind==='zip')shell.showItemInFolder(pin.file);
     else {if(!fs.statSync(pin.file).isDirectory())throw Error('Folder unavailable.'); const err=await shell.openPath(pin.file);if(err)throw Error(err)}
@@ -112,25 +212,46 @@ async function handle(event,name,arg){
   if(['project','file','undo','replace','ask','decide','example'].includes(name)&&waiting&&name!=='decide')throw Error('Finish reviewing the proposed edit.');
   switch(name){
     case 'quit':app.quit();return true;
-    case 'active':if(sensors)sensors.active=!!arg;return true;
-    case 'media':sensors.command(arg);return true;
-    case 'shelf':
-      state.showShelf=!!arg; save();
-      if(!shelf||shelf.isDestroyed()){shelf=make('shelf',546,260,0,0);arrange()}
-      if(state.showShelf)shelf.showInactive();else shelf.hide();
-      return sendShelf(false);
+    case 'spotify':
+      await shell.openExternal('spotify:');return true;
+    case 'active':
+      expanded=!!arg;watchPointer();
+      if(sensors)sensors.active=desktop&&expanded;
+      visible();
+      if(desktop&&expanded)panel.moveTop();
+      return true;
+    case 'shelf':case 'glance':
+      state[name==='shelf'?'showShelf':'glance']=!!arg;
+      save();visible();return sendShelf();
+    case 'discover':state.discover=!!arg;save();return refreshDesktop();
+    case 'restore':state.excluded=[];save();return refreshDesktop();
     case 'resetPosition':arrange();return true;
     case 'addPin':{
-      if(state.pins.length>=4)throw Error('Unpin one item first. The shelf holds four.');
-      const folder=arg==='folder';
-      const p=await pick(folder?'Pin folder':'Pin ZIP',folder,folder?undefined:[{name:'ZIP archive',extensions:['zip']}]);
+      const isApp=arg==='app',folder=arg==='folder';
+      const list=isApp?state.apps:state.pins;
+      if(list.length>=(isApp?24:12))throw Error('Unpin an item first.');
+      const p=await pick(isApp?'Pin a trusted app':folder?'Pin folder':'Pin ZIP',folder,folder?undefined:
+        isApp?[{name:'Windows application or shortcut',extensions:['exe','lnk']}]:[{name:'ZIP archive',extensions:['zip']}]);
       if(!p)return;
       const file=fs.realpathSync.native(p);
-      if(!folder&&!file.toLowerCase().endsWith('.zip'))throw Error('Select a .zip archive.');
-      if(!state.pins.some(v=>v.file===file))state.pins.push({id:randomUUID(),file,kind:folder?'folder':'zip'});
-      state.showShelf=true;save();shelf?.showInactive();return sendShelf();
+      if(isApp)appInfo(file,f=>shell.readShortcutLink(f));
+      else if(!folder&&!file.toLowerCase().endsWith('.zip'))throw Error('Select a .zip archive.');
+      const different=v=>v.toLowerCase()!==file.toLowerCase();
+      state.excluded=state.excluded.filter(different);
+      if(!list.some(v=>!different(v.file)))list.unshift({id:randomUUID(),file,kind:isApp?'app':folder?'folder':'zip'});
+      state.showShelf=true;save();visible();return refreshDesktop();
     }
-    case 'removePin':state.pins=state.pins.filter(x=>x.id!==arg);save();return sendShelf();
+    case 'first':case 'removePin':{
+      const item=items.find(x=>x.id===arg);
+      if(!item)throw Error('Refresh and try again.');
+      const group=item.kind==='app'?'apps':'pins';
+      const list=state[group].filter(x=>x.id!==arg);
+      if(name==='first'){
+        if(list.length>=(group==='apps'?24:12))throw Error('Unpin one item first.');
+        list.unshift({id:item.id,file:item.file,kind:item.kind});
+      }else state.excluded=[...new Set([...state.excluded,item.file])].slice(-256);
+      state[group]=list;save();return refreshDesktop();
+    }
     case 'example':{
       const dir=path.join(repo,'examples','website');
       const file=path.join(dir,'homepage.html');
@@ -180,10 +301,11 @@ async function handle(event,name,arg){
 }
 function init(){
   config=path.join(app.getPath('userData'),'island.json');
-  state={pins:[],imported:[],showShelf:true};
+  state={pins:[],apps:[],excluded:[],imported:[],showShelf:true,discover:true,glance:true};
   if(fs.existsSync(config)){
     const v=JSON.parse(fs.readFileSync(config,'utf8'));
-    state={showShelf:v.showShelf!==false,pins:v.pins.slice(0,4),imported:v.imported.slice(0,24).map(plugins.validate)};
+    state={showShelf:v.showShelf!==false,pins:v.pins.slice(0,12),imported:v.imported.slice(0,24).map(plugins.validate),
+      apps:(v.apps||[]).slice(0,24),excluded:(v.excluded||[]).slice(-256),discover:v.discover!==false,glance:v.glance!==false};
   }
   Menu.setApplicationMenu(null);
   session.defaultSession.setPermissionRequestHandler((_wc,_permission,cb)=>cb(false));
@@ -191,21 +313,28 @@ function init(){
   session.defaultSession.on('will-download',e=>e.preventDefault());
   session.defaultSession.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_d,cb)=>cb({cancel:true}));
   ipcMain.handle('studio',handle);
-  widgets=listWidgets();sendShelf();
-  panel=make('panel',798,662,0,0);shelf=make('shelf',546,260,0,0);arrange();
+  widgets=listWidgets();
+  shelf=make('shelf',720,340,0,0);glance=make('glance',242,312,0,0);panel=make('panel',798,662,0,0);arrange();
+  refreshDesktop().catch(e=>dialog.showErrorBox('Desktop shortcuts',e.message));
   screen.on('display-metrics-changed',arrange);
   screen.on('display-removed',arrange);
   sensors=new Sensors(repo,m=>{
     if(m.stats)lastStats=m.stats;
-    if('track' in m)lastTrack=m.track;
-    tell(panel,m);
+    if('track' in m){
+      nativeTrack=m.track;
+      if(media!=='unavailable')return;
+      lastTrack=m.track;
+    }
+    tell(panel,m);tell(glance,m);
   });
-  tray=new Tray(icon);tray.setToolTip('Smooth AI');
+  sensors.active=false;sensors.setDesktop(false);
+  bridge=new WindowsBridge(onWindows,thumbnail);
+  tray=new Tray(icon);tray.setToolTip('Smoothfy · Win+D for desktop');
   tray.on('click',()=>open());
   tray.setContextMenu(Menu.buildFromTemplate([
-    {label:'Open island',click:()=>open()},{label:'Show files',click:()=>open('files')},
+    {label:'Desktop only · Win+D',enabled:false},{label:'Open island',click:()=>open()},{label:'Show files',click:()=>open('files')},
     {label:'Recenter',click:arrange},{type:'separator'},{label:'Quit island',click:()=>app.quit()}
   ]));
   globalShortcut.register('CommandOrControl+Alt+Space',()=>open());
-  app.on('will-quit',()=>{globalShortcut.unregisterAll();sensors.close()});
+  app.on('will-quit',()=>{clearInterval(cursorWatch);globalShortcut.unregisterAll();sensors.close();bridge.close()});
 }

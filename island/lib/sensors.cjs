@@ -54,6 +54,11 @@ class Sensors{
     this.smi=process.platform==='win32'?candidates.find(x=>fs.existsSync(x)):null;
     this.tick();
   }
+  setDesktop(on){
+    if(this.away===!on)return;
+    this.away=!on;clearTimeout(this.timer);
+    if(on){this.prev=measure();this.tick()}
+  }
   tick(){
     const now=measure(), cpu=percent(now,this.prev);this.prev=now;
     if(this.host?.stdin.writable)this.host.stdin.write('{"op":"gpu"}\n');
