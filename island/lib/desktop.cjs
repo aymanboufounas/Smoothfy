@@ -1,6 +1,7 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
+const {steamInfo}=require('./catalog.cjs');
 const {directPath}=require('./paths.cjs');
 const key=file=>file.toLowerCase();
 function kindOf(entry){
@@ -19,6 +20,10 @@ function discover(roots){
       const entries=fs.readdirSync(base,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name));
       for(const entry of entries.slice(0,300)){
         const kind=kindOf(entry);
+        if(!kind&&entry.isFile()&&!entry.name.startsWith('.')&&/\.url$/i.test(entry.name)){
+          const file=path.join(base,entry.name);
+          try{if(steamInfo(file))items.push({file,kind:'app'})}catch{}
+        }
         if(kind)items.push({file:path.join(base,entry.name),kind});
       }
     }catch{} // Public Desktop can be absent.

@@ -35,16 +35,59 @@ public static class DesktopMonitor {
         return list == IntPtr.Zero || IsWindowVisible(list);
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct Rect { public int Left, Top, Right, Bottom; }
+    delegate bool EnumProc(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr data);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int size);
+    static string Kind(IntPtr handle) {
+        var name = new StringBuilder(80);
+        GetClassName(handle, name, name.Capacity);
+        return name.ToString();
+    }
+    static bool Bar(string kind) {
+        return kind == "Shell_TrayWnd" || kind == "Shell_SecondaryTrayWnd" ||
+            kind == "NotifyIconOverflowWindow" || kind == "TopLevelWindowForOverflowXamlIsland";
+    }
+    static bool DesktopKind(string kind) { return kind == "Progman" || kind == "WorkerW"; }
+    static bool IsApp(IntPtr h, uint owner) {
+        if (h == IntPtr.Zero || !IsWindowVisible(h) || IsIconic(h)) return false;
+        uint pid;
+        GetWindowThreadProcessId(h, out pid);
+        if (pid == owner) return false;
+        int cloaked;
+        if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0) return false;
+        Rect rect;
+        if (!GetWindowRect(h,out rect) || rect.Right-rect.Left < 100 || rect.Bottom-rect.Top < 90) return false;
+        var kind = Kind(h);
+        return !DesktopKind(kind) && !Bar(kind) && kind != "tooltips_class32";
+    }
+    // Explorer sometimes leaves focus on a taskbar (or no window) after Win+D.
+    // For these ambiguous transitions, check for a visible application instead.
+    static bool ClearDesktop(uint owner) {
+        bool clear = true;
+        EnumWindows(delegate(IntPtr h, IntPtr data) {
+            if (!IsApp(h,owner)) return true;
+            clear = false;
+            return false;
+        }, IntPtr.Zero);
+        return clear;
+    }
     static bool OnDesktop(uint owner) {
         var handle = GetForegroundWindow();
-        if (handle == IntPtr.Zero) return false;
+        if (handle == IntPtr.Zero || !IsWindowVisible(handle) || IsIconic(handle))
+            return ClearDesktop(owner);
         uint pid;
         GetWindowThreadProcessId(handle, out pid);
         if (pid == owner || handle == GetShellWindow()) return true;
-        var name = new StringBuilder(64);
-        GetClassName(handle, name, name.Capacity);
-        // CabinetWClass is File Explorer, even when it displays the Desktop folder.
-        return name.ToString() == "Progman" || name.ToString() == "WorkerW";
+        string kind = Kind(handle);
+        if (DesktopKind(kind)) return true;
+        Rect rect;
+        if (Bar(kind) || (GetWindowRect(handle,out rect) && rect.Bottom-rect.Top < 90))
+            return ClearDesktop(owner);
+        return false;
     }
 
     public static void Start(uint owner) {
@@ -58,9 +101,11 @@ public static class DesktopMonitor {
         reader.IsBackground = true;
         reader.Start();
         var watcher = new Thread(() => {
-            int ticks = 0;
+            int ticks = 0, off = 0;
             while (!input.IsAddingCompleted) {
                 bool active = OnDesktop(owner);
+                off = active ? 0 : off+1;
+                if (!active && Active && off < 2) active = true;
                 if (active != Active || ticks == 0) {
                     Active = active;
                     Console.WriteLine("{\"desktop\":" + (active ? "true" : "false") +

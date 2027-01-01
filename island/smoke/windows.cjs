@@ -55,6 +55,22 @@ app.whenReady().then(async()=>{
   await run(panel,"document.querySelector('#island').dispatchEvent(new MouseEvent('mouseleave'))");
   await waitFor(()=>run(panel,"document.querySelector('#island').offsetWidth===206"),'animated collapse');
   log('Hover, music selection, playback routing and exit animation passed');
+  assert.ok(await run(glance,"!!document.querySelector('.toDo')&&!!document.querySelector('.weatherTile')"));
+  await run(dock,"document.querySelector('.allApps').click()");
+  await waitFor(()=>run(dock,"!!document.querySelector('#appSearch') && document.querySelector('#launcher').offsetHeight>200"),'glass launcher');
+  await run(dock,`const query=document.querySelector('#appSearch');query.value='My app';query.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-act=table]').click()`);
+  await waitFor(()=>run(dock,"document.querySelector('#appScroll tbody')?.innerText.includes('My app')"),'filtered app table');
+  assert.equal(await run(dock,"document.querySelector('#appScroll table').scrollWidth <= document.querySelector('#appScroll').clientWidth+1"),true);
+  await run(dock,"document.querySelector('.allApps').click()");
+  await run(glance,"document.querySelector('[data-value=planner]').click()");
+  await waitFor(()=>run(panel,"!!document.querySelector('#newTask')"),'calendar');
+  await run(panel,`const task=document.querySelector('#newTask');task.value='Test task';task.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-act=addTask]').click()`);
+  await waitFor(()=>run(glance,"document.querySelector('.toDo')?.innerText.includes('Test task')"),'desktop task synchronization');
+  await run(glance,"document.querySelector('.weatherTile').click()");
+  await waitFor(()=>run(panel,"!!document.querySelector('#cityName')"),'city chooser');
+  await run(panel,"document.querySelector('[data-act=collapse]').click()");
+  log('Glass app search, table, calendar, to-do and weather entry passed');
+
   send({desktop:false});
   assert.ok(windows().every(w=>!w.isVisible()));
   send({desktop:true,icons:false});

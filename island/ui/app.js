@@ -5,6 +5,16 @@ const demo=!window.studio,role=demo?'demo':new URLSearchParams(location.search).
 document.body.dataset.role=role;
 const island=$('#island'), view=$('#view'), audio=$('#audio'), shelf=$('#shelf');
 const paths={
+ calendar:'M4 5h16v16H4zM4 10h16M8 3v5m8-5v5M8 14h2m4 0h2m-8 3h2',
+ search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM16 16l6 6',
+ left:'M20 12H4m6-6-6 6 6 6',circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ moon:'M21 14A10 10 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z',
+ cloud:'M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14 1 4.5 4.5 0 1 1-1 9Z',
+ rain:'M5 15a4 4 0 0 1 0-8 7 7 0 0 1 14 1 3.5 3.5 0 1 1 0 7M8 15l-2 5m7-5-2 5m7-5-2 5',
+ storm:'M5 15a4 4 0 0 1 0-8 7 7 0 0 1 14 1 3.5 3.5 0 1 1 0 7M13 11l-4 6h6l-5 6',
+ snow:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3',
+
  home:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z',
  ai:'M10 3c.6 6 2.5 8.4 8 9-5.5.6-7.4 3-8 9-.6-6-2.5-8.4-8-9 5.5-.6 7.4-3 8-9ZM19 2v6m-3-3h6M20 16v4m-2-2h4',
  music:'M9 17.5V5l12-2v12M9 8l12-2M9 18a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0ZM21 15.5a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0Z',
@@ -102,7 +112,7 @@ function fail(e){notify(e.message||e)}
 let lastShape='';
 function shape(){
   if(demo)return;
-  const nodes=role==='shelf'?[...shelf.children].filter(n=>!n.hidden):role==='glance'?[...$('#glance').children]:[island];
+  const nodes=role==='shelf'?[...shelf.children].filter(n=>!n.hidden&&(!launchOpen||n.id==='launcher'||n.classList.contains('dock')||n.id==='shelfStatus')):role==='glance'?[...$('#glance').children]:[island];
   const boxes=nodes.map(n=>{
     const r=n.getBoundingClientRect(),p=n.classList.contains('pin')?17:5;
     const high=n.matches(':hover,:focus-within')?(n.classList.contains('pin')?114:n.classList.contains('dock')?52:6):6;
@@ -156,17 +166,27 @@ function collapse(){
 function expand(){
   clearTimeout(openTimer);if(!closed)return;
   closed=false;island.classList.remove('closed');$('#full').inert=false;
-  invoke('active',true);size();updateWidgets();updateTime();dismissLater(3200);
+  invoke('active',true);loadOnline();size();updateWidgets();updateTime();dismissLater(3200);
 }
 function go(next){
-  if(!Object.hasOwn(tabs,next))return;
+  if(!Object.hasOwn(tabs,next)&&!['planner','weather'].includes(next))return;
+  if(next==='planner'&&tab!=='planner')chosen=dateKey(new Date());
   if(review&&next!=='ai')return notify('Review the pending change first.');
   expand();tab=next;draw();dismissLater(3200);
   if(tab==='ai'&&!offline&&!demo&&!review&&!models.length&&!busy)refreshModels();
 }
 island.addEventListener('mouseenter',()=>{hover=true;clearTimeout(timer);if(closed)openTimer=setTimeout(expand,110)});
 island.addEventListener('mouseleave',leaveIsland);
+window.addEventListener('blur',()=>{if(role==='shelf')closeLibrary()});
 document.addEventListener('keydown',e=>{
+  if(role==='shelf'&&launchOpen){
+    if(e.key==='Escape')closeLibrary();
+    if(e.key==='Enter'&&e.target.id==='appSearch')$('#appScroll button:not(:disabled)')?.click();
+    return;
+  }
+  if(e.key==='Enter'&&!e.isComposing&&['newTask','cityName'].includes(e.target.id)){
+    e.preventDefault();onAction(e.target.id==='newTask'?'addTask':'searchCity').catch(fail);return;
+  }
   if(role!=='panel'&&!demo)return;
   if(e.key==='Escape')closed?expand():collapse();
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&document.activeElement?.id==='prompt'&&!busy&&!review)onAction('ask','').catch(fail);
@@ -197,14 +217,20 @@ function drawShelf(){
       <span class="name">${esc(p.name)}</span></button>`;
   }).join('')||btn('showPins','Pin a folder or ZIP','plus','addpin');
   const dock=`<div class="dock" role="group" aria-label="Desktop apps">
-    ${ib('showPins','Manage apps and folders','widgets','','dockManage')}
+    ${ib('library','App library','widgets','','dockManage')}
     ${apps.length?'<i class="divider"></i>':''}
     ${appButtons(apps.slice(appPage*8,appPage*8+8))}
-    ${pageAction(apps,8,'appPage',appPage)}
+    ${ib('library','Show all apps','arrow','','cycle allApps')}
     <i class="divider"></i>${ib('showTab','Music','music','music','dockMusic')}
     <button class="dockTime" data-act="showTab" data-value="home">${clock()}</button>
   </div><div class="handle" title="Drag shelf"></div><span id="shelfStatus" role="status" hidden></span>`;
-  shelf.innerHTML=row+pageAction(pins,4,'filePage',filePage)+(demo?'':dock);
+  const refocus=launchOpen&&document.activeElement?.id==='appSearch';
+  const top=launchOpen?$('#appScroll')?.scrollTop:0;
+  shelf.innerHTML=row+pageAction(pins,4,'filePage',filePage)+(demo?'':dock+launcher());
+  if(launchOpen){
+    if(refocus)$('#appSearch')?.focus?.();
+    if($('#appScroll'))$('#appScroll').scrollTop=top||0;
+  }
   requestAnimationFrame(shape);
 }
 function desktopClock(){
@@ -219,7 +245,8 @@ function glanceView(){
     const n=metrics()[k];
     return `<span><b>${unit(k,n)}</b><i><u style="width:${Math.min(100,Math.max(0,n||0))}%"></u></i>${k.toUpperCase()}</span>`;
   }).join('');
-  $('#glance').innerHTML=`<button class="glass deskClock" data-act="showTab" data-value="home"><b id="deskTime"></b><span id="deskDate"></span></button>
+  $('#glance').innerHTML=`<button class="glass deskClock" data-act="showTab" data-value="planner" title="Calendar"><b id="deskTime"></b><span id="deskDate"></span></button>
+    <div class="glass deskWeather">${weatherTile()}</div>${reminders()}
     <div class="glass deskMedia">
       <button class="miniSong" data-act="showTab" data-value="music">${cover(t)}<span><b>${esc(t.title||'Your music')}</b><small>${esc(t.artist||'Open player')}</small></span></button>
       ${t.title?transport(true):''}
@@ -229,11 +256,18 @@ function glanceView(){
   desktopClock();requestAnimationFrame(shape);
 }
 function shelfData(m){
+  indexing=!!m.indexing;below=!!m.below;
   if(m.pins)pins=m.pins;
   if(m.apps)apps=m.apps;
   visible=m.visible??visible;discover=m.discover??discover;glance=m.glance??glance;excluded=m.excluded??excluded;
 }
 function signal(m){
+  if(m.away&&role==='shelf')closeLibrary();
+  if(m.planner){
+    syncPlanner(m.planner);
+    if(role==='glance')glanceView();
+    if(role==='panel'&&['home','weather','planner','music'].includes(tab))draw();
+  }
   if(m.pins){shelfData(m);drawShelf();if(role==='panel'&&['files','home','settings'].includes(tab))draw()}
   if(role==='shelf')return;
   if(m.away){
@@ -261,7 +295,7 @@ function signal(m){
     const prev=windowsTrack;
     windowsTrack=m.track?{...m.track,stamp:Date.now()}:null;
     const changed=['title','artist','index','spotify'].some(k=>prev?.[k]!==windowsTrack?.[k]);
-    if(source==='windows'&&changed){lrc=[];lyricName=''}
+    if(source==='windows'&&changed)clearLyrics();
     const redraw=changed||['playing','sources','art','seek','next','prev','duration'].some(k=>prev?.[k]!==windowsTrack?.[k]);
     if(role==='glance'){if(redraw)glanceView();return}
     if(source==='windows'&&['music','home'].includes(tab)){
@@ -315,6 +349,7 @@ function home(){
    <div class="now"><button data-act="tab" data-value="music" class="miniSong">${cover(t)}<span><b>${esc(t.title||'Your music')}</b><small>${esc(t.artist||'Choose audio')}</small></span></button>
    ${t.title?transport(true):btn('tab','Open player','music','soft padTop','music')}</div></div>
    <div class="widgets">${chips.join('')}</div>
+    ${demo?'':`<div class="shortcuts">${weatherTile()}${btn('tab','Calendar','calendar','soft','planner')}${btn('tab','To-do · '+tasks.filter(t=>!t.done&&t.day===dateKey(new Date())).length,'check','soft','planner')}</div>`}
     ${demo?'':`<div class="homeApps">${appButtons(apps.slice(0,8))}${ib('tab','Manage apps','plus','files','dockManage')}</div>`}</section>`;
 }
 function current(){
@@ -326,7 +361,10 @@ function current(){
   }
   return tracks.length?{title:tracks[index].title,artist:`Local audio · ${index+1} / ${tracks.length}`,playing:!audio.paused,seek:true,at:audio.currentTime,duration:audio.duration}:{};
 }
-function cover(t){return `<span class="cover">${t.art?.startsWith('data:image/png')?`<img src="${esc(t.art)}" alt="">`:icon('music')}</span>`}
+function cover(t){
+  const art=customArt.get(songId(t))||t.art;
+  return `<span class="cover">${art?.startsWith('data:image/')||art?.startsWith('blob:')?`<img src="${esc(art)}" alt="Album cover">`:icon('music')}</span>`;
+}
 function transport(compact=false){
   const t=current();
   return `<div class="transport">${compact?`<span class="equalizer">${eq()}</span>`:''}
@@ -339,12 +377,12 @@ function player(){
   const status=media==='ready'||stats.ready?'Start a track in Spotify and return to the desktop':media==='unavailable'?'Windows media unavailable · try Local':'Connecting to Windows media…';
   return `<section class="content"><div class="between"><div class="seg">${['local','windows',...(demo?['sample']:[])].map(s=>btn('source',{local:'Local',windows:windowsTrack?.spotify?'Spotify':'Windows',sample:'Preview'}[s],'',s===source?'on':'',s)).join('')}</div>
     ${win?(t.sources>1?btn('session','Next app','next'):!t.spotify&&!demo?btn('spotify','Open Spotify','music'):btn('tracks','Add audio','plus')):btn('tracks','Add audio','plus')}</div>
-    <div class="player"><div class="center">${cover(t)}<h3 class="clamp padTop">${esc(t.title||'No track playing')}</h3><small class="clamp">${esc(t.artist||(win?(status):'Add local audio files'))}</small>
+    <div class="player"><div class="center"><button class="albumArt" data-act="artwork" aria-label="Choose album cover" title="Choose album cover" ${!t.title?'disabled':''}>${cover(t)}</button><h3 class="clamp padTop">${esc(t.title||'No track playing')}</h3><small class="clamp">${esc(t.artist||(win?(status):'Add local audio files'))}</small>
     <input type="range" class="padTop" id="seek" min="0" step=".1" aria-label="Position" max="${t.duration||1}" value="${t.at||0}" ${t.seek&&t.duration?'':'disabled'}>
     <div class="between times"><span id="elapsed">0:00</span><span id="length">${time(t.duration)}</span></div>${transport()}
     ${source==='local'?`<div class="line">${icon('volume')}<input type="range" id="volume" min="0" max="1" step=".02" value="${audio.volume}" aria-label="Volume">${ib('repeat','Repeat this track','refresh','',repeat?'icon accent':'icon')}</div>`:''}
     </div><div class="panel"><div class="between"><h3>Synced lyrics</h3>${btn('lyrics','Load .lrc','plus','link','',!t.title)}</div>
-    <div id="lines" class="lyricbox"></div><small class="clamp">${esc(lyricName||'Local files only')}</small></div></div>
+    <div id="lines" class="lyricbox"></div>${lyricTools(t)}</div></div>
     ${tracks.length&&source==='local'?`<div class="scroll">${tracks.map((f,i)=>`<button class="fileline ${i===index?'accent':''}" data-act="track" data-value="${i}"><span class="clamp">${esc(f.title)}</span>${icon(i===index?'music':'play')}</button>`).join('')}</div>`:''}
     </section>`;
 }
@@ -367,18 +405,19 @@ function updateTime(){
   if(lrc.length){
     const a=Math.max(0,n-2);
     $('#lines').innerHTML=lrc.slice(a,Math.max(3,n+3)).map((line,i)=>btn('line',line.text,'',a+i===n?'on':'',line.at,!t.seek)).join('');
-  }else $('#lines').innerHTML=`<p>${t.title?'Load a timestamped LRC file to highlight each line as it plays.':'Select a track first.'}</p>`;
+  }else if(onlineText)$('#lines').innerHTML=`<p class="plainLyrics" dir="auto">${esc(onlineText)}</p>`;
+  else $('#lines').innerHTML=`<p>${esc(lyricsMessage||(!t.title?'Select a track first.':t.spotify&&!autoLyrics?'Enable Auto for Spotify lyrics or load a local .lrc file.':'Load a timestamped LRC file to highlight each line as it plays.'))}</p>`;
 }
 function useLocal(i,play){
   if(!tracks.length)return;
-  source='local';index=(i+tracks.length)%tracks.length;const file=tracks[index];
+  clearLyrics();source='local';index=(i+tracks.length)%tracks.length;const file=tracks[index];
   audio.src=file.url;audio.loop=repeat;lrc=file.lines||[];lyricName=file.lyrics||'';
   if(play)audio.play().catch(fail);
   if(['home','music'].includes(tab))draw();
 }
 function setSource(s){
   if(s===source)return;
-  samplePlaying=false;audio.pause();source=s;
+  clearLyrics();samplePlaying=false;audio.pause();source=s;
   lrc=s==='local'?tracks[index]?.lines||[]:[];lyricName=s==='local'?tracks[index]?.lyrics||'':'';
   draw();
 }
@@ -488,22 +527,23 @@ function widgetPanel(){
 }
 function settings(){
   const segment=(a,o)=>`<div class="seg">${Object.entries(o).map(([v,t])=>btn(a,t,'',pref[a]===v?'on':'',v)).join('')}</div>`;
-  return `<section class="content"><div class="between"><h2>Settings</h2><span class="tag">Smoothfy · 0.2</span></div>
+  return `<section class="content"><div class="between"><h2>Settings</h2><span class="tag">Smoothfy · 0.3</span></div>
     <div class="card padTop">
     <div class="between pillrow"><h3>Color</h3>${segment('theme',{violet:'Violet',ice:'Ice',rose:'Rose'})}</div>
     <div class="between pillrow"><h3>Motion</h3>${segment('motion',{soft:'Soft',spring:'Spring',off:'Off'})}</div>
     <div class="between pillrow"><div><h3>Auto-collapse</h3><small>When the pointer leaves, unless pinned</small></div>${toggle('auto','Auto-collapse',pref.auto)}</div>
     <div class="between pillrow"><div><h3>Dock & glass folders</h3><small>Drag the handle below the dock to move it</small></div>${toggle('shelf','Show shelf',visible)}</div>
     ${demo?'':`<div class="between pillrow"><div><h3>Desktop items</h3><small>Include local apps, folders and ZIPs from Desktop</small></div>${toggle('discover','Desktop items',discover)}</div>
-    <div class="between pillrow"><div><h3>Desktop widgets</h3><small>Clock, Windows player and system meters</small></div>${toggle('glance','Desktop widgets',glance)}</div>`}
+    <div class="between pillrow"><div><h3>Below desktop icons</h3><small>Move the island down one row</small></div>${toggle('below','Below desktop icons',below)}</div>
+    <div class="between pillrow"><div><h3>Desktop widgets</h3><small>Calendar, tasks, weather, music and system meters</small></div>${toggle('glance','Desktop widgets',glance)}</div>`}
     </div>${demo?'':'<p class="hint">Desktop only · Win + D to return. For a clean layout, right-click the desktop → View → uncheck Show desktop icons.</p>'}<div class="between padTop"><small>${demo?'This preview uses sample data and never edits files.':'Ctrl + Alt + Space to open · Esc to collapse'}</small>${btn('quit',demo?'Collapse':'Quit island','power')}</div></section>`;
 }
 function draw(){
   if(role==='shelf'||role==='glance')return;
   $('#nav').innerHTML=Object.entries(tabs).map(([id,t])=>`<button class="${id===tab?'selected':''}" data-act="tab" data-value="${id}" aria-label="${t}" aria-pressed="${tab===id}" title="${t}">${icon(id)}${id===tab?`<span>${t}</span>`:''}</button>`).join('');
   island.classList.toggle('review',!!review);$('#status').hidden=true;
-  if(tab==='gpu')performancePanel();else view.innerHTML=({home,dev:developer,ai:assistant,music:player,files:filesView,widgets:widgetPanel,settings})[tab]();
-  lastLine=-2;$('#full').scrollTop=0;updateTime();updateWidgets();size();
+  if(tab==='gpu')performancePanel();else view.innerHTML=({home,planner,weather:weatherView,dev:developer,ai:assistant,music:player,files:filesView,widgets:widgetPanel,settings})[tab]();
+  loadOnline();lastLine=-2;$('#full').scrollTop=0;updateTime();updateWidgets();size();
   if(review)requestAnimationFrame(()=>{
     for(const p of document.querySelectorAll('#view pre')){
       const mark=p.querySelector('mark');
@@ -539,7 +579,11 @@ async function onAction(a,v){
     case 'appPage':appPage++;drawShelf();return;
     case 'filePage':filePage++;drawShelf();return;
     case 'listMode':listMode=v;draw();return;
-    case 'spotify':case 'launch':case 'showTab':case 'quit':case 'resetPosition':case 'folder':case 'code':case 'terminal':case 'showPins':case 'revealPin':return invoke(a,v);
+    case 'spotify':case 'launch':case 'showTab':case 'showPins':case 'revealPin':
+      if(role==='shelf')closeLibrary();
+      if(role==='panel'&&a==='showTab')return go(v);
+      return invoke(a,v);
+    case 'quit':case 'resetPosition':case 'folder':case 'code':case 'terminal':return invoke(a,v);
     case 'glance':case 'discover':case 'shelf':{
       const result=await invoke(a,!({shelf:visible,glance,discover})[a]);
       if(result)shelfData(result);draw();return;
@@ -609,7 +653,7 @@ async function onAction(a,v){
       if(result.id){imported.add(result.id);enable(result.id)}
       pref.enabled=pref.enabled.filter(id=>widgets.some(w=>w.id===id));break;
     }
-    default:return;
+    default:return extras(a,v);
   }
   theme();draw();
 }
@@ -617,11 +661,15 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-act]');if(b)onAction(b.dataset.act,b.dataset.value).catch(fail);
 });
 document.addEventListener('input',e=>{
+  if(e.target.id==='appSearch'){searchText=e.target.value;updateResults()}
+  if(e.target.id==='cityName')draftCity=e.target.value;
+  if(e.target.id==='newTask')draftTask=e.target.value;
   if(e.target.id==='prompt')promptText=e.target.value;
   if(e.target.id==='volume')audio.volume=+e.target.value;
 });
 document.addEventListener('change',e=>{
   const el=e.target;
+  if(el.dataset?.group)invoke('category',{id:el.dataset.group,category:el.value}).catch(fail);
   if(el.id==='model')modelName=el.value;
   if(el.id==='cards'){selected=el.value;performancePanel()}
   if(el.id==='seek')transportAction('seek',+el.value).catch(fail);
@@ -630,7 +678,14 @@ document.addEventListener('change',e=>{
   (async()=>{
     if(el.id==='tracks')return addAudio(files);
     const file=files[0];
+    if(el.id==='artwork'){
+      if(file.size>8000000||!/^image\/(png|jpeg|webp)$/.test(file.type))throw Error('Choose a PNG, JPEG or WebP up to 8 MB.');
+      const id=songId(current());if(!id)return;
+      if(customArt.has(id))URL.revokeObjectURL(customArt.get(id));
+      customArt.set(id,URL.createObjectURL(file));draw();return;
+    }
     if(el.id==='lyrics'){
+      clearLyrics();usingManual=true;
       lrc=await readLrc(file);lyricName=file.name;
       if(source==='local'&&tracks[index])Object.assign(tracks[index],{lines:lrc,lyrics:lyricName});
       draw();
@@ -651,7 +706,7 @@ async function start(){
     const initial=await invoke('init');
     offline=!!initial.offline;
     if(offline)mode='replace';
-    shelfData(initial);
+    shelfData(initial);syncPlanner(initial.planner);
     media=initial.media||media;
     ({project,widgets}=initial);imported=new Set(initial.imported||[]);
     if(initial.track)windowsTrack={...initial.track,stamp:Date.now()};

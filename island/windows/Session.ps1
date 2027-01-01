@@ -18,19 +18,27 @@ function Wait-Result($operation, [Type]$type) {
 }
 function Read-Cover($thumb) {
     if (!$thumb) { return '' }
-    $stream = $reader = $null
+    $stream = $inputStream = $memory = $bitmap = $png = $null
     try {
         $stream = Wait-Result ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime])
-        if ($stream.Size -lt 1 -or $stream.Size -gt 1572864) { return '' }
-        $reader = [Windows.Storage.Streams.DataReader,Windows.Storage.Streams,ContentType=WindowsRuntime]::new($stream)
-        $size = Wait-Result ($reader.LoadAsync([uint32]$stream.Size)) ([uint32])
-        $bytes = New-Object byte[] $size
-        $reader.ReadBytes($bytes)
-        return [Convert]::ToBase64String($bytes)
+        if ($stream.Size -lt 1 -or $stream.Size -gt 8388608) { return '' }
+        $inputStream = [IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream.GetInputStreamAt(0))
+        $memory = [IO.MemoryStream]::new()
+        $inputStream.CopyTo($memory)
+        $memory.Position = 0
+        try {
+            Add-Type -AssemblyName System.Drawing
+            $bitmap = [System.Drawing.Image]::FromStream($memory)
+            $png = [IO.MemoryStream]::new()
+            $bitmap.Save($png,[System.Drawing.Imaging.ImageFormat]::Png)
+            if ($png.Length -lt 2097152) { return [Convert]::ToBase64String($png.ToArray()) }
+        } catch {}
+        return [Convert]::ToBase64String($memory.ToArray())
     } catch { return '' }
     finally {
-        if ($reader) { try { $reader.Dispose() } catch {} }
-        if ($stream) { try { $stream.Dispose() } catch {} }
+        foreach ($resource in @($bitmap,$png,$memory,$inputStream,$stream)) {
+            if ($resource) { try { $resource.Dispose() } catch {} }
+        }
     }
 }
 function Connect-Media {
@@ -104,8 +112,15 @@ function Read-Session($cmd) {
     }
     $key = @($ids[$i],$meta.Title,$meta.Artist,$meta.AlbumTitle) -join [char]31
     if ($key -cne $script:key) {
-        $data.cover = Read-Cover $meta.Thumbnail
+        $script:coverAttempts = 0
+        $script:hasArt = $false
+        $data.cover = ''
         $script:key = $key
+    }
+    if (!$script:hasArt -and $script:coverAttempts -lt 6) {
+        $script:coverAttempts++
+        $image = Read-Cover $meta.Thumbnail
+        if ($image) { $data.cover = $image; $script:hasArt = $true }
     }
     $script:lastId = $ids[$i]
     Send-Event @{track=$data}

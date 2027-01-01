@@ -54,7 +54,7 @@ test('island clears first icon row and centers in primary work area at different
   for(const [width,height] of [[1536,815],[1280,680],[1024,600],[1920,1040]]){
     const area={x:-100,y:12,width,height};
     const a=layout(area,true),b=layout(area,false);
-    assert.ok(a.panel.y>=area.y+85);
+    assert.equal(a.panel.y,area.y);assert.ok(layout(area,true,true).panel.y>=area.y+85);
     assert.equal(b.panel.y,area.y);
     for(const r of [a.panel,a.shelf,b.shelf,b.panel]){
       assert.ok(r.y+r.height<=area.y+height);

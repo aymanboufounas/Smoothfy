@@ -1,7 +1,7 @@
 {
   "name": "smooth-ai-island",
   "productName": "Smooth AI Island",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local top island and glass shelf for Smooth AI on Windows",
   "main": "main.cjs",
   "private": true,

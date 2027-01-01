@@ -29,7 +29,7 @@ function ui(role='demo',offline=false){
     ResizeObserver:class{observe(){}},requestAnimationFrame:fn=>fn(),setInterval(){},setTimeout(){},clearTimeout(){}
   });
   const run=code=>vm.runInContext(code,ctx);
-  for(const file of ['format.js','app.js'])run(fs.readFileSync(path.join(__dirname,'..','ui',file),'utf8'));
+  for(const file of ['format.js','extras.js','app.js'])run(fs.readFileSync(path.join(__dirname,'..','ui',file),'utf8'));
   return {box,calls,run,html:()=>box('#view').innerHTML};
 }
 test('home and eight tab render functions produce markup and transitions',async()=>{

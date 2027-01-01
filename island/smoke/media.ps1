@@ -23,6 +23,15 @@ try {
     $display.Type = [Windows.Media.MediaPlaybackType,Windows.Media,ContentType=WindowsRuntime]::Music
     $display.MusicProperties.Title = 'Smoothfy test session'
     $display.MusicProperties.Artist = 'Windows fixture'
+    Add-Type -AssemblyName System.Drawing
+    $imagePath = [IO.Path]::Combine([IO.Path]::GetTempPath(),'smoothfy-fixture.png')
+    $picture = New-Object Drawing.Bitmap(32,32)
+    $picture.SetPixel(0,0,[Drawing.Color]::Blue)
+    $picture.Save($imagePath,[Drawing.Imaging.ImageFormat]::Png)
+    $picture.Dispose()
+    $storage = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
+    $file = Wait-Result ($storage::GetFileFromPathAsync($imagePath)) $storage
+    $display.Thumbnail = [Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]::CreateFromFile($file)
     $display.Update()
     $controls.PlaybackStatus = [Windows.Media.MediaPlaybackStatus,Windows.Media,ContentType=WindowsRuntime]::Playing
     for ($n=0; $n -lt 20; $n++) {
@@ -33,6 +42,8 @@ try {
     if ($seen.title -ne 'Smoothfy test session' -or $seen.artist -ne 'Windows fixture' -or !$seen.playing -or !$seen.next) {
         throw 'The temporary media session was not detected with the expected metadata and controls.'
     }
+    if (!$seen.cover) { throw 'Windows cover art missing.' }
+    Write-Host 'Windows media cover read successfully.'
     $controls.PlaybackStatus = [Windows.Media.MediaPlaybackStatus,Windows.Media,ContentType=WindowsRuntime]::Paused
     for ($n=0; $n -lt 12; $n++) {
         Start-Sleep -Milliseconds 250
