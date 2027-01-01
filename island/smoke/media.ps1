@@ -31,13 +31,14 @@ try {
     $picture.Dispose()
     $storage = [Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
     $file = Wait-Result ($storage::GetFileFromPathAsync($imagePath)) $storage
+    Write-Host 'Created artwork fixture.'
     $display.Thumbnail = [Windows.Storage.Streams.RandomAccessStreamReference,Windows.Storage.Streams,ContentType=WindowsRuntime]::CreateFromFile($file)
     $display.Update()
     $controls.PlaybackStatus = [Windows.Media.MediaPlaybackStatus,Windows.Media,ContentType=WindowsRuntime]::Playing
     for ($n=0; $n -lt 20; $n++) {
         Start-Sleep -Milliseconds 250
         Read-Session $null
-        if ($seen.title -eq 'Smoothfy test session' -and $seen.playing) { break }
+        if ($seen.title -eq 'Smoothfy test session' -and $seen.playing -and $seen.cover) { break }
     }
     if ($seen.title -ne 'Smoothfy test session' -or $seen.artist -ne 'Windows fixture' -or !$seen.playing -or !$seen.next) {
         throw 'The temporary media session was not detected with the expected metadata and controls.'
@@ -54,5 +55,5 @@ try {
     Write-Host 'Read title, artist, controls, playing and paused states from a Windows media session.'
 } finally {
     if ($controls) { $controls.IsEnabled = $false }
-    $player.Dispose()
+    try { $player.Dispose() } catch { Write-Host 'The test process will release the Windows player.' }
 }

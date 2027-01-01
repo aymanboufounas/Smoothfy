@@ -34,7 +34,10 @@ function Read-Cover($thumb) {
             if ($png.Length -lt 2097152) { return [Convert]::ToBase64String($png.ToArray()) }
         } catch {}
         return [Convert]::ToBase64String($memory.ToArray())
-    } catch { return '' }
+    } catch {
+        if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host ('Cover error ' + $_.Exception.Message + ' ' + $_.InvocationInfo.PositionMessage) }
+        return ''
+    }
     finally {
         foreach ($resource in @($bitmap,$png,$memory,$inputStream,$stream)) {
             if ($resource) { try { $resource.Dispose() } catch {} }
