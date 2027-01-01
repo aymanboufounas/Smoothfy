@@ -54,12 +54,13 @@ function writeOnce(base, text) {
   } catch(e) { try { fs.unlinkSync(tmp); } catch {} throw e; }
 }
 class Workspace {
-  #root = ''; #selection; #pending; #undo;
+  #root = ''; #picked = ''; #selection; #pending; #undo;
   get root(){return this.#root}
   get pending(){return Boolean(this.#pending)}
   cancel(){this.#pending=null}
   open(p) {
     this.#root = realFolder(p);
+    this.#picked = path.resolve(p);
     this.#selection = this.#pending = this.#undo = null;
     return this.info();
   }
@@ -77,6 +78,12 @@ class Workspace {
   }
   choose(file) {
     assert(this.root,'Choose a project first.');
+    // Windows file pickers can return a short DOS name for the same root.
+    // Only expand the original folder prefix. Validate all descendants as usual.
+    if(process.platform==='win32'&&this.#picked!==this.root&&file.startsWith(this.#picked+path.sep)){
+      assert(realFolder(this.#picked)===this.root,'The project folder changed.');
+      file=path.join(this.root,...relative(this.#picked,file));
+    }
     const s=snapshot(this.root,file);
     this.#selection=s; this.#pending=this.#undo=null;
     return this.info();

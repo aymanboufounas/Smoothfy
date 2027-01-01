@@ -1,6 +1,7 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
+const {directPath}=require('./paths.cjs');
 const key=file=>file.toLowerCase();
 function kindOf(entry){
   if(entry.isSymbolicLink()||entry.name.startsWith('.'))return;
@@ -14,10 +15,11 @@ function discover(roots){
   for(const root of roots){
     if(!root||root.startsWith('\\\\'))continue;
     try{
-      const entries=fs.readdirSync(root,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name));
+      const base=fs.realpathSync.native(root);
+      const entries=fs.readdirSync(base,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name));
       for(const entry of entries.slice(0,300)){
         const kind=kindOf(entry);
-        if(kind)items.push({file:path.join(root,entry.name),kind});
+        if(kind)items.push({file:path.join(base,entry.name),kind});
       }
     }catch{} // Public Desktop can be absent.
   }
@@ -36,8 +38,8 @@ function collect(state,roots,defaults=[]){
 }
 function localFile(file){
   if(!path.isAbsolute(file)||file.startsWith('\\\\')||fs.lstatSync(file).isSymbolicLink())throw Error('Use a local path.');
-  const name=fs.realpathSync.native(file);
-  if(name.startsWith('\\\\')||key(file)!==key(name)||!fs.statSync(name).isFile())throw Error('Select a local app.');
+  const name=directPath(file);
+  if(name.startsWith('\\\\')||!fs.statSync(name).isFile())throw Error('Select a local app.');
   return name;
 }
 function appInfo(file,readShortcut){

@@ -3,6 +3,7 @@
 // raster thumbnails are decompressed, in memory, with output and CRC checks.
 const fs=require('node:fs');
 const path=require('node:path');
+const {directPath}=require('./paths.cjs');
 const zlib=require('node:zlib');
 const allowed=/\.(?:png|jpe?g|webp)$/i;
 const max=2*1024*1024;
@@ -49,9 +50,10 @@ function archive(file,thumbnail) {
   }finally{fs.closeSync(fd)}
 }
 function describe(item,thumbnail) {
-  const {id,file,kind}=item;
-  const name=path.basename(file)||file;
+  const {id,kind}=item;
+  const name=path.basename(item.file)||item.file;
   try{
+    const file=directPath(item.file);
     const st=fs.lstatSync(file);
     if(st.isSymbolicLink() || fs.realpathSync.native(file)!==file)throw Error('Indirect path.');
     if(kind==='zip' && st.isFile() && /\.zip$/i.test(file))return {id,kind,name,...archive(file,thumbnail)};
