@@ -5,8 +5,11 @@ Use a disposable project folder and leave the original Windows taskbar visible u
 - [ ] Start Spotify on the PC and play a track. Quit any previous island. Run Test-Offline.cmd from an extraction without the Rust helper. Press Win + D. Check the track, cover when supplied, play/pause and supported skip controls. Switch to Local and back. If a second player is open, cycle through both.
 - [ ] Open Spotify, a browser and a windowed app in turn. All island surfaces should disappear, even when pinned. Press Win + D to return. Confirm clicks just outside the glass reach the desktop.
 - [ ] Hover over the pill. Move away and watch it collapse without an extra click. Repeat during a pending review and confirm the file is unchanged. Hover again to finish the review.
-- [ ] Launch an app from the dock. Return and try Files → Pin app, move it first, hide it and check the original shortcut is intact. Check dock paging and toggles for desktop items and widgets.
+- [ ] Launch an app from the dock. Return and try Files → Pin app, move it first, hide it and check the original shortcut is intact. Open the arrow and grid button. Search for an app, switch to Table, change its category and pin it. Confirm it survives a restart. Check toggles for desktop items and widgets.
 - [ ] Check placement with Windows desktop icons visible and hidden. Restore your preferred setting.
+- [ ] Select a city, check the five-day forecast and remove the city. Add a task on a future day and another for today. Finish the latter from the desktop and confirm the calendar is in sync.
+- [ ] Test Spotify artwork, late image loading and manual cover selection. With Auto enabled check a track with synced lyrics and one without. Disable Auto, then load a local LRC file.
+- [ ] Verify top-center positioning and Below desktop icons. Switch from an app with Win+D, resume after sleep and try Refresh desktop from the tray.
 - [ ] Start the island twice. One top panel should remain. Test tray, shortcut, Esc, pin, and auto-collapse. Check that clicks outside the island pass through.
 - [ ] Pin a folder and a ZIP with a few small photos. Hover, refresh and unpin. Check the originals remain untouched.
 - [ ] Open the built-in homepage example in Assistant. Propose a replacement, deny, and compare the file. Repeat, allow, and verify the heading. Approve Undo and confirm the original returns.

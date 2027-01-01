@@ -1,4 +1,4 @@
-# Smoothfy 0.2.0 · fork notes
+# Smoothfy 0.3.0 · fork notes
 
 Modified 2027-01-01. Based on [fursonek/smooth v0.7.1](https://github.com/fursonek/smooth/tree/0b93af734ee2cc3ff02f89d10e24eb874bd22107). All six upstream crates, translations, app icon, manifest, Cargo configuration, lockfile and license texts are included. The promotional film, docs images and upstream GitHub actions are excluded. The upstream README is renamed to UPSTREAM.md for reference. Its single-file install and update instructions apply to upstream only. Use the root README for this distribution. This fork is published at [aymanboufounas/Smoothfy](https://github.com/aymanboufounas/Smoothfy).
 
@@ -19,7 +19,7 @@ The main process scans local desktop items, supplies previews and icons, and hol
 
 The model connector accepts one local Ollama response per request. A pending edit keeps its own original snapshot, exact replacement and expiry in memory. The only edit decision contains its random ID and a boolean. The renderer highlights the changed region, escapes markup and labels bidirectional controls. Model completions are never run. An undo is another review. The file policy is intended for trusted local development folders. It is not a filesystem sandbox against another process racing local changes.
 
-The user interface in `island/ui` is shared with the separate HTML simulation. The demo uses in-memory fixtures. It does not have the Electron bridge or access to your Windows desktop. The island's own LRC player uses local files. The upstream shell has its own independent music and privacy settings, described in UPSTREAM.md.
+The user interface in `island/ui` is shared with the separate HTML simulation. The demo uses in-memory fixtures. It does not have the Electron bridge or access to your Windows desktop. The LRC player supports local files and opt-in LRCLIB lookup for Spotify. The main process makes optional HTTPS requests to LRCLIB and Open-Meteo through a fixed host list. Desktop shortcuts, tasks and app classifications stay local. The upstream shell has its own independent music and privacy settings, described in UPSTREAM.md.
 
 ## Verification
 

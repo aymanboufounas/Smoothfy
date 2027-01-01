@@ -21,10 +21,14 @@ function Read-Cover($thumb) {
     $stream = $inputStream = $memory = $bitmap = $png = $null
     try {
         $stream = Wait-Result ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime])
-        if ($stream.Size -lt 1 -or $stream.Size -gt 8388608) { return '' }
-        $inputStream = [IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream.GetInputStreamAt(0))
+        if ($stream.Size -gt 8388608) { return '' }
+        $inputStream = [IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
         $memory = [IO.MemoryStream]::new()
-        $inputStream.CopyTo($memory)
+        $buffer = New-Object byte[] 65536
+        while (($read = $inputStream.Read($buffer,0,$buffer.Length)) -gt 0) {
+            if ($memory.Length + $read -gt 8388608) { return '' }
+            $memory.Write($buffer,0,$read)
+        }
         $memory.Position = 0
         try {
             Add-Type -AssemblyName System.Drawing

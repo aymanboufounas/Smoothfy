@@ -1,4 +1,4 @@
-# Smoothfy 0.2 · Windows 11
+# Smoothfy 0.3 · Windows 11
 
 Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/tree/v0.7.1) with an optional top island. The original Rust taskbar remains available. The new English-language island uses Electron. It can also run on its own.
 
@@ -9,12 +9,37 @@ Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/t
 1. Quit the old island using its tray icon. Extract the **entire** ZIP to a new writable folder and run **Test-Offline.cmd**. The first launch downloads Electron. No model, Node.js installation or Rust build is required.
 2. **Press Win + D** or minimize your apps. The island starts as a small pill. Hover to expand it. Moving the pointer away starts the closing animation after 160 ms. Pinning keeps it expanded on the desktop. Switching to another app hides all three companion windows, including a pinned island.
 3. **Play a track in Spotify Desktop**, return with Win + D and open **Music**. The Windows source switches its label to **Spotify** when detected. Try pause, resume and next from the island or the side widget. **Next app** cycles through available players. **Local** plays your own audio. The desktop widget always follows Windows.
-4. **Customize the dock** using the grid button or **Files**. Start apps by clicking their icons. Hover over glass folders or ZIPs to preview them. Click the arrows for more items. Use **Pin app**, **Pin folder** or **Pin ZIP** to add your own. The upward arrow moves an item to the front. The × hides it only in Smoothfy. Use **Restore hidden items** for automatic items or re-pin a manual shortcut.
-5. For the clean look in the reference video, optionally right-click the Windows desktop and turn off **View → Show desktop icons**. Repeat this step to bring them back. Smoothfy does not change your Windows icon settings. With icons visible it leaves a gap for the first row. The layout targets the primary monitor.
+4. **Click the arrow beside the dock apps** or the grid button to open the app library. Type to search apps and folders. Press Enter to open the first match, Esc to dismiss. Use **Table** to change categories and pin an app to the front of the dock. Your choices are local. The folder arrow still cycles through folder previews.
+5. **Open the clock or Today** for the monthly calendar. Pick a day, add a task and press Enter. You can check off today's tasks from the desktop. **Weather** lets you choose a city for current conditions and a five-day forecast.
+6. The island is centered at the top of the primary monitor. **Settings → Below desktop icons** moves it down one row. Smoothfy leaves Explorer's icons untouched. If the desktop doesn't come back after switching apps, try the tray menu's **Refresh desktop** option.
+
+### App library
+
+Smoothfy reads Desktop and Public Desktop shortcuts, ZIPs and folders. Opening the library also indexes local Start menu shortcuts and supported Windows Store apps. The first scan may take a few seconds. The dock displays eight apps and the library shows six favorites plus the full alphabetical list. Manually pinned apps come first. Pin a trusted local executable or shortcut in **Files**. Numeric Steam game shortcuts are also supported. Other web shortcuts are ignored.
+
+| Category | Examples when installed |
+| --- | --- |
+| Dev | Visual Studio Code, Git Bash, Zed, Docker Desktop, Unity Hub |
+| Games | Rockstar Games Launcher, Grand Theft Auto V, Stumble Guys, MuMuPlayer |
+| Browsers | Brave, MoreLogin, BitBrowser, AdsPower |
+| Media | Spotify, IB Player |
+| Social | Discord, Teams |
+| Office | Word, PowerPoint, Access |
+| System | File Explorer, NVIDIA App, Norton |
+| Other | Apps without a matching name rule |
+
+Use **Files** to refresh shortcuts, pin a folder or ZIP, move items forward, hide a shortcut or restore automatic items. Your original files stay in place. Turn off **Settings → Desktop items** to limit discovery. Click the cover in Music to pick an image for that track in the current session if the player supplies none.
+
+### Online options and privacy
+
+**Test-Offline.cmd** disables Ollama. The optional services below need an internet connection. Both start off. Tasks stay on this computer.
+
+- **Music → Spotify → Auto** looks up the track title and artist on [LRCLIB](https://lrclib.net/) while Music is open. The lookup prefers timed lyrics and checks the track duration. Some tracks have plain text or no entry. Recent matches stay in memory. Use **Load .lrc** for your own timestamped file. Neither option downloads audio.
+- **Weather → Find city** sends the search term to [Open-Meteo](https://open-meteo.com/). Selecting a result saves its coordinates and latest forecast locally. Updates use those coordinates about every 20 minutes on the desktop. **Remove city** stops updates. Weather data by Open-Meteo, location data by GeoNames.
 
 ### If Spotify is missing
 
-Choose **Music → Windows** after using local audio. Use **Open Spotify** or open the installed player yourself, start a track on this PC, then minimize it. Allow a moment for the session to appear. If another player is shown, select **Next app**. Browser playback may be listed as the browser. The controls depend on the session the player exposes to Windows. Smoothfy does not sign into Spotify, stream audio from its servers or fetch lyrics.
+Choose **Music → Windows** after using local audio. Use **Open Spotify** or open the installed player yourself, start a track on this PC, then minimize it. Allow a moment for the session to appear. If another player is shown, select **Next app**. Browser playback may be listed as the browser. The controls depend on the session the player exposes to Windows. Spotify handles sign-in and audio playback.
 
 Windows PowerShell 5.1 runs one local helper while the island is open. It checks the foreground window and reads Windows media controls. Playback stays in the player. Switching away pauses desktop sampling. If an organization blocks the helper, the companion stays hidden instead of appearing over other apps. Keep Windows protections enabled.
 
@@ -76,7 +101,7 @@ This fork uses separate application names for the normal settings paths. Leave `
 | Music | Add local audio to a queue, play, pause, seek, repeat, change volume and load a timestamped `.lrc` file. Select audio and a same-name LRC together for automatic pairing. No music or lyrics are supplied. |
 | Windows audio | Use **Music → Windows** to follow media sessions exposed by the player. Seek and next/previous depend on the app. Load a local LRC for the current track. |
 | Performance | CPU, memory, up to 60 GPU readings and device selection. The native helper reports driver-supported GPU load, memory and available temperature. Shared memory can be included on integrated devices. A standard NVIDIA installation with `nvidia-smi.exe` can additionally provide power and fan speed, even without a native build. A dash indicates unavailable data. |
-| Files | The movable shelf shows four folders or archives and eight apps per page. The automatic list draws from the current user and Public Desktop, plus File Explorer and classic Spotify when available. Up to 24 folders or ZIPs and 64 app candidates are considered. Local EXEs and shortcuts to them are supported. Launch only apps you trust. Previews show up to 12 names and use a few small JPEG, PNG or WebP thumbnails. ZIPs are read in memory. Large directories, ZIP64, split archives and encrypted thumbnails have limited or no support. A ZIP click reveals the archive in Explorer. Windows icons and file associations stay unchanged. |
+| Files | The movable shelf shows four folders or archives per page. Up to 24 folders or ZIPs and 520 app candidates are considered. Local EXEs and shortcuts to them are supported. Launch only apps you trust. Previews show up to 12 names and use a few small JPEG, PNG or WebP thumbnails. ZIPs are read in memory. Large directories, ZIP64, split archives and encrypted thumbnails have limited or no support. A ZIP click reveals the archive in Explorer. Windows icons and file associations stay unchanged. |
 | Widgets | Toggle up to three on Home, reorder them, make a note, or import `examples\temperature.json`. Imported manifests are stored in island preferences. See [plugin format](docs/PLUGINS.md). |
 | Appearance | Choose Violet, Ice or Rose and Soft, Spring or Off. System reduced-motion preference is respected. The clear areas use transparency and tinted layers. Windows compositor effects can differ from the preview. |
 
