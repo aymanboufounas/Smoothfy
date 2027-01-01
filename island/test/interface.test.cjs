@@ -126,3 +126,25 @@ test('desktop glance shows the Windows player and measured values',async()=>{
   const html=box('#glance').innerHTML;
   assert.match(html,/Music app/);assert.match(html,/Pause/);assert.match(html,/40%/);
 });
+
+test('Spotify lyric lookup requires opt-in and ignores a reply for the previous song',async()=>{
+  const {run,calls}=ui('panel',true);await new Promise(setImmediate);
+  run("signal({track:{title:'First',artist:'Test',spotify:true,duration:30,at:1}});go('music')");
+  assert.equal(calls.some(([k])=>k==='lyrics'),false);
+  run("const pending=[];const oldInvoke=window.studio.invoke;window.studio.invoke=(k,d)=>k==='lyrics'?new Promise(resolve=>pending.push(resolve)):oldInvoke(k,d);autoLyrics=true;draw()");
+  run("signal({track:{title:'Second',artist:'Test',spotify:true,duration:20,at:1}})");
+  run("pending[1]({sync:'[00:00]New line'});pending[0]({sync:'[00:00]Old line'})");
+  await new Promise(setImmediate);
+  assert.equal(run('lrc[0].text'),'New line');
+  assert.equal(run('lyricName'),'LRCLIB · Synced');
+});
+test('day, tasks and city labels are escaped and separate from the current month',async()=>{
+  const {run,html}=ui('panel');await new Promise(setImmediate);
+  run("go('planner');chosen='2028-02-29';tasks=[{text:'<b>Tomorrow</b>',day:chosen,id:'test'}];draw()");
+  assert.match(html(),/February 2028/);assert.match(html(),/&lt;b&gt;Tomorrow/);
+  await run("onAction('month','1')");
+  assert.doesNotMatch(html(),/Tomorrow/);
+  run("city={name:'<img>'};go('weather')");
+  assert.match(html(),/&lt;img&gt;/);
+});
+

@@ -18,17 +18,12 @@ function Wait-Result($operation, [Type]$type) {
 }
 function Read-Cover($thumb) {
     if (!$thumb) { return '' }
-    $stream = $inputStream = $memory = $bitmap = $png = $null
+    $memory = $bitmap = $png = $null
     try {
-        $stream = Wait-Result ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime])
-        if ($stream.Size -gt 8388608) { return '' }
-        $inputStream = [IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
-        $memory = [IO.MemoryStream]::new()
-        $buffer = New-Object byte[] 65536
-        while (($read = $inputStream.Read($buffer,0,$buffer.Length)) -gt 0) {
-            if ($memory.Length + $read -gt 8388608) { return '' }
-            $memory.Write($buffer,0,$read)
-        }
+        $type = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+        $bytes = [WindowsArtwork]::Read($thumb.OpenReadAsync(), $type, $script:asTask, [IO.WindowsRuntimeStreamExtensions])
+        if (!$bytes -or !$bytes.Length) { return '' }
+        $memory = [IO.MemoryStream]::new($bytes)
         $memory.Position = 0
         try {
             Add-Type -AssemblyName System.Drawing
@@ -43,7 +38,7 @@ function Read-Cover($thumb) {
         return ''
     }
     finally {
-        foreach ($resource in @($bitmap,$png,$memory,$inputStream,$stream)) {
+        foreach ($resource in @($bitmap,$png,$memory)) {
             if ($resource) { try { $resource.Dispose() } catch {} }
         }
     }

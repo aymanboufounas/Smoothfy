@@ -124,3 +124,36 @@ public static class DesktopMonitor {
         return input.IsCompleted ? null : "";
     }
 }
+
+// Preserve the projected WinRT result until it has been converted to a .NET
+// stream. The PowerShell binder cannot always select the stream overload on a
+// COM wrapper. Framework reflection here does not require the Windows SDK.
+public static class WindowsArtwork {
+    public static byte[] Read(object op, Type resultType, System.Reflection.MethodInfo asTask, Type extensions) {
+        var task=(System.Threading.Tasks.Task)asTask.MakeGenericMethod(resultType).Invoke(null,new object[]{ op });
+        if (!task.Wait(2500)) throw new TimeoutException("Cover timed out.");
+        object result=task.GetType().GetProperty("Result").GetValue(task,null);
+        if (result==null) return null;
+        System.IO.Stream stream=result as System.IO.Stream;
+        if (stream==null) {
+            foreach(var m in extensions.GetMethods()){
+                if(m.Name!="AsStream" || m.GetParameters().Length!=1)continue;
+                stream=(System.IO.Stream)m.Invoke(null,new object[]{result});
+                break;
+            }
+        }
+        if(stream==null)throw new InvalidOperationException("Missing Windows stream adapter.");
+        using(stream)
+        using(var bytes=new System.IO.MemoryStream()){
+            if(stream.CanSeek)stream.Seek(0,System.IO.SeekOrigin.Begin);
+            var buffer=new byte[65536];
+            int count;
+            while((count=stream.Read(buffer,0,buffer.Length))!=0){
+                if(bytes.Length+count>8388608)return null;
+                bytes.Write(buffer,0,count);
+            }
+            return bytes.ToArray();
+        }
+    }
+}
+

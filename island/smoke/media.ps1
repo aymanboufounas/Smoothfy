@@ -2,6 +2,7 @@
 # No accounts, audio, other players' metadata or playback commands are used.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Run this only on the Windows test runner.' }
+Add-Type -Path (Join-Path $PSScriptRoot '../windows/Desktop.cs')
 $source = Get-Content -Raw (Join-Path $PSScriptRoot '../windows/Session.ps1')
 $begin = $source.IndexOf('function Send-Event')
 $end = $source.IndexOf('$manager = $selection')
