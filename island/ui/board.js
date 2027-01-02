@@ -32,7 +32,7 @@ const desk=(()=>{
   function calendar(){
     const start=new Date();
     start.setHours(12,0,0,0);start.setDate(start.getDate()-(start.getDay()+6)%7+week*14);
-    const label=new Date(start);label.setDate(label.getDate()+6);
+    const label=week?new Date(start):new Date();if(week)label.setDate(label.getDate()+6);
     return `<div class="miniMonth">${command('earlier','Earlier dates','back')}
       <button data-do="date" data-day="${dateKey(label)}">${label.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</button>
       ${command('later','Later dates','forward')}</div>
@@ -121,7 +121,7 @@ const desk=(()=>{
     const b=stats.battery,mins=b?.minutes;
     const desc=!b?(stats.ready?'No battery':'Unavailable'):b.charging?'Charging':b.plugged?'Plugged in':
       Number.isFinite(mins)?'≈ '+Math.floor(mins/60)+'h '+mins%60+'m':'On battery';
-    return `<b>${mark('battery')}Battery</b><div class="charge"><strong>${b?unit('ram',b.percent):'—'}</strong><small>${desc}</small></div>
+    return `<b>${mark('battery')}Battery</b><div class="charge"><strong>${b?Math.round(b.percent)+'%':'—'}</strong><small>${desc}</small></div>
       <div class="chargeLine"><i style="width:${clamp(b?.percent||0,0,100)}%"></i></div>`;
   }
   const faces={

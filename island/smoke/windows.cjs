@@ -47,6 +47,7 @@ app.whenReady().then(async()=>{
   await waitFor(()=>run(panel,"document.querySelector('#island').classList.contains('closed')"),'initial pill');
   await run(panel,"document.querySelector('#island').dispatchEvent(new MouseEvent('mouseenter'))");
   await waitFor(()=>run(panel,"document.querySelector('#island').offsetWidth>600"),'animated expansion');
+  assert.ok(glance.isVisible(),'Opening the island must not dismiss the desktop widgets.');
   send({media:'ready',track:{title:'Fixture',artist:'Test player',playing:true,spotify:true,at:1,duration:200,seek:true,sources:1,index:0}});
   await run(panel,"document.querySelector('#nav [data-value=music]').click()");
   await waitFor(()=>run(panel,"document.querySelector('#view').innerText.includes('Spotify')"),'Spotify source');
@@ -98,6 +99,7 @@ app.whenReady().then(async()=>{
   const edited=before.map((n,i)=>n+[66,36,40,20][i]);
   assert.deepEqual(await bounds(),edited);
   assert.ok(await run(glance,"document.querySelector('#card-battery').hidden"));
+  assert.ok(await run(glance,"document.querySelector('#boardError').hidden"));
   const stored=JSON.parse(fs.readFileSync(path.join(temp,'island.json'),'utf8'));
   assert.equal(stored.board.clock.w,edited[2]);
   assert.ok(stored.board.battery.hidden);
@@ -123,6 +125,9 @@ app.whenReady().then(async()=>{
   await run(glance,`document.querySelector('[data-do=reset]').click();document.querySelector('[data-do=done]').click()`);
   await waitFor(async()=>!await editor(),'reset layout');
   assert.ok(await run(glance,`document.querySelectorAll('.deskCard:not([hidden])').length===10&&document.querySelector('#scratch').value==='Local note'&&!!document.querySelector('[aria-label="Pause focus"]')`));
+  assert.ok(await run(glance,"document.querySelector('#boardError').hidden"));
+  const overflow=await run(glance,`Array.from(document.querySelectorAll('.wFace')).filter(n=>n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2).map(n=>n.id)`);
+  assert.deepEqual(overflow,[],'No card should clip its content: '+overflow.join(','));
   log('Move, resize, hide, save, focus, notes, cancel and reset passed on the desktop');
 
 

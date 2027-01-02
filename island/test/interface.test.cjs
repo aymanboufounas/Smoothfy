@@ -6,7 +6,7 @@ function ui(role='demo',offline=false){
   const elements=new Map();
   const box=key=>{
     if(!elements.has(key))elements.set(key,{
-      dataset:{},style:{},innerHTML:'',textContent:'',hidden:false,children:[],
+      dataset:{},style:{},innerHTML:'',textContent:'',hidden:key==='#boardError',children:[],
       classList:{toggle(){},add(){},remove(){},contains(){return false}},
       setAttribute(){},addEventListener(){},matches(){return false},
       getBoundingClientRect(){return {x:0,y:0,width:700,height:322}},
@@ -148,3 +148,25 @@ test('day, tasks and city labels are escaped and separate from the current month
   assert.match(html(),/&lt;img&gt;/);
 });
 
+
+test('the widget window leaves and returns without issuing island commands',async()=>{
+  const {run,calls}=ui('glance',true);await new Promise(setImmediate);
+  calls.length=0;
+  run('signal({away:true});signal({returned:true})');
+  assert.ok(calls.length>0);
+  assert.ok(calls.every(([name])=>name==='shape'));
+  assert.equal(calls.at(-1)[1].length,10);
+});
+test('a sample refresh never replaces the active quick note or task input',async()=>{
+  const {box,run}=ui('glance',true);await new Promise(setImmediate);
+  box('#scratch').value='Draft note';
+  box('#quickTask').value='Draft task';
+  const root=box('#glance').innerHTML;
+  run('signal({stats:{cpu:7,ram:41,ready:true,cards:[],network:{down:1520000,up:400},battery:{percent:69,minutes:142}}})');
+  assert.equal(box('#glance').innerHTML,root);
+  assert.equal(box('#scratch').value,'Draft note');
+  assert.equal(box('#quickTask').value,'Draft task');
+  assert.match(box('#face-network').innerHTML,/1.5 MB\/s/);
+  assert.match(box('#face-battery').innerHTML,/69%/);
+  assert.match(box('#face-battery').innerHTML,/2h 22m/);
+});

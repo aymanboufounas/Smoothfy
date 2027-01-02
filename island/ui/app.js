@@ -245,7 +245,10 @@ function shelfData(m){
   visible=m.visible??visible;discover=m.discover??discover;glance=m.glance??glance;excluded=m.excluded??excluded;
 }
 function signal(m){
-  if(role==='glance')desk.receive(m);
+  if(role==='glance'){
+    desk.receive(m);
+    if(m.away)return; // Only the island can issue its own collapse command.
+  }
   if(role==='panel'&&m.fold){collapse();return}
   if(role==='panel'&&m.chooseDay&&tab==='planner'){chosen=m.chooseDay;draw();return}
   if(m.away&&role==='shelf')closeLibrary();

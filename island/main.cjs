@@ -45,6 +45,7 @@ function raiseDesktop(){
 function editWidgets(){
   if(!state.glance){state.glance=true;save();sendShelf();arrange()}
   editing=true;
+  if(sensors)sensors.active=desktop;
   tell(panel,{fold:true});tell(shelf,{away:true});tell(glance,{editBoard:true});
   raiseDesktop();
 }
