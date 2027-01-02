@@ -18,7 +18,7 @@ function Test-Smoothfy([string]$folder) {
         if (!(Test-Path -LiteralPath (Join-Path $folder $item))) { throw "Missing $item." }
     }
     $reply = '{"op":"gpu"}' | & $sensors
-    if ($LASTEXITCODE -ne 0 -or !($reply -match '"ready":true') -or !($reply -match '"gpus":')) {
+    if ($LASTEXITCODE -ne 0 -or !($reply -match '"ready":true') -or !($reply -match '"gpus":') -or !($reply -match '"battery":') -or !($reply -match '"network":')) {
         throw 'The native helper did not respond.'
     }
     $p = Start-Process -FilePath $exe -PassThru

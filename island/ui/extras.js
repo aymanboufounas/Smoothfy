@@ -89,14 +89,6 @@ function weatherTile(){
     <span class="weatherIcon">${icon(city?glyph:'sun')}</span><span class="grow"><b class="clamp">${esc(city?.name||'Weather')}</b><small class="clamp">${esc(detail)}</small></span>
     <strong>${forecast?forecast.temp+'°':city?'—':icon('plus')}</strong></button>`;
 }
-function reminders(){
-  const today=dateKey(new Date());
-  const due=tasks.filter(t=>t.day===today),todo=due.filter(t=>!t.done);
-  return `<div class="glass toDo">
-    <div class="between"><button data-act="showTab" data-value="planner">${icon('check')} Today <small>${due.length-todo.length}/${due.length}</small></button>${ib('showTab','Add a task','plus','planner')}</div>
-    ${todo.slice(0,2).map(t=>`<button class="todoRow" data-act="toggleTask" data-value="${esc(t.id)}"><i></i><span class="clamp" dir="auto">${esc(t.text)}</span></button>`).join('')||`<button data-act="showTab" data-value="planner" class="small">${due.length?'All tasks complete':'Add a task for today'}</button>`}
-    </div>`;
-}
 function planner(){
   const at=dayOf(chosen),year=at.getFullYear(),month=at.getMonth(),now=dateKey(new Date());
   const start=(new Date(year,month,1).getDay()+6)%7,count=new Date(year,month+1,0).getDate();

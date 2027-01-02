@@ -103,7 +103,7 @@ function demoReview(){
   return {review:{id:'preview',path:'GarageShare / homepage.html',before:demoFile,after:demoFile===sampleFile?demoFile.replace('Find a space near you.','Park closer to home.'):sampleFile,reason:'Update the headline · preview only, no file is written'}};
 }
 function notify(text){
-  if(role==='glance'){invoke('showTab','music');return}
+  if(role==='glance'){desk.error(text);return}
   const el=role==='shelf'?$('#shelfStatus'):$('#status');
   if(!el)return;el.textContent=String(text).replace(/^Error invoking remote method.*?Error: /,'');el.hidden=false;
   clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{el.hidden=true;shape()},4000);size();shape();
@@ -112,7 +112,8 @@ function fail(e){notify(e.message||e)}
 let lastShape='';
 function shape(){
   if(demo)return;
-  const nodes=role==='shelf'?[...shelf.children].filter(n=>!n.hidden&&(!launchOpen||n.id==='launcher'||n.classList.contains('dock')||n.id==='shelfStatus')):role==='glance'?[...$('#glance').children]:[island];
+  if(role==='glance'){desk.shape();return}
+  const nodes=role==='shelf'?[...shelf.children].filter(n=>!n.hidden&&(!launchOpen||n.id==='launcher'||n.classList.contains('dock')||n.id==='shelfStatus')):[island];
   const boxes=nodes.map(n=>{
     const r=n.getBoundingClientRect(),p=n.classList.contains('pin')?17:5;
     const high=n.matches(':hover,:focus-within')?(n.classList.contains('pin')?114:n.classList.contains('dock')?52:6):6;
@@ -148,7 +149,7 @@ function hydrate(){
     shelf.addEventListener('animationend',shape);
     for(const key of ['pointerover','pointerout','focusin','focusout'])shelf.addEventListener(key,()=>requestAnimationFrame(shape));
   }
-  window.addEventListener('resize',()=>{size();shape()});
+  window.addEventListener('resize',()=>{if(role==='glance')desk.arrange();else{size();shape()}});
 }
 function dismissLater(delay=160){
   clearTimeout(timer);
@@ -235,26 +236,7 @@ function drawShelf(){
   requestAnimationFrame(shape);
 }
 function desktopClock(){
-  const now=new Date(),d=now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
-  if(role==='shelf'){const t=$('.dockTime');if(t)t.textContent=clock();return}
-  $('#deskTime').textContent=clock();
-  $('#deskDate').textContent=d;
-}
-function glanceView(){
-  const t=current();
-  const meters=['cpu','ram','gpu'].map(k=>{
-    const n=metrics()[k];
-    return `<span><b>${unit(k,n)}</b><i><u style="width:${Math.min(100,Math.max(0,n||0))}%"></u></i>${k.toUpperCase()}</span>`;
-  }).join('');
-  $('#glance').innerHTML=`<button class="glass deskClock" data-act="showTab" data-value="planner" title="Calendar"><b id="deskTime"></b><span id="deskDate"></span></button>
-    <div class="glass deskWeather">${weatherTile()}</div>${reminders()}
-    <div class="glass deskMedia">
-      <button class="miniSong" data-act="showTab" data-value="music">${cover(t)}<span><b>${esc(t.title||'Your music')}</b><small>${esc(t.artist||'Open player')}</small></span></button>
-      ${t.title?transport(true):''}
-    </div>
-    <button class="glass deskMeters" data-act="showTab" data-value="gpu">${meters}</button>`;
-  document.body.classList.toggle('idle',!t.playing);
-  desktopClock();requestAnimationFrame(shape);
+  const t=$('.dockTime');if(t)t.textContent=clock();
 }
 function shelfData(m){
   indexing=!!m.indexing;below=!!m.below;
@@ -263,10 +245,13 @@ function shelfData(m){
   visible=m.visible??visible;discover=m.discover??discover;glance=m.glance??glance;excluded=m.excluded??excluded;
 }
 function signal(m){
+  if(role==='glance')desk.receive(m);
+  if(role==='panel'&&m.fold){collapse();return}
+  if(role==='panel'&&m.chooseDay&&tab==='planner'){chosen=m.chooseDay;draw();return}
   if(m.away&&role==='shelf')closeLibrary();
   if(m.planner){
     syncPlanner(m.planner);
-    if(role==='glance')glanceView();
+    if(role==='glance')desk.refreshPlanner();
     if(role==='panel'&&['home','weather','planner','music'].includes(tab))draw();
   }
   if(m.pins){shelfData(m);drawShelf();if(role==='panel'&&['files','home','settings'].includes(tab))draw()}
@@ -280,13 +265,13 @@ function signal(m){
   if(m.open){expand();if(typeof m.open==='string'&&!review)go(m.open);dismissLater(3200)}
   if(m.stats){
     stats=m.stats;
-    if(role==='glance'){glanceView();return}
     const add=(a,n)=>{if(n!=null){a.push(n);if(a.length>60)a.shift()}};
     add(historyCPU,stats.cpu);add(historyRam,stats.ram);
     for(const c of stats.cards){
       if(!histories.has(c.id))histories.set(c.id,[]);
       add(histories.get(c.id),c.load);
     }
+    if(role==='glance'){desk.sample();return}
     if(tab==='gpu'&&!closed&&!$('#cards')?.matches(':focus'))performancePanel(true);
     updateWidgets();
   }
@@ -298,7 +283,7 @@ function signal(m){
     const changed=['title','artist','index','spotify'].some(k=>prev?.[k]!==windowsTrack?.[k]);
     if(source==='windows'&&changed)clearLyrics();
     const redraw=changed||['playing','sources','art','seek','next','prev','duration'].some(k=>prev?.[k]!==windowsTrack?.[k]);
-    if(role==='glance'){if(redraw)glanceView();return}
+    if(role==='glance'){if(redraw)desk.media();return}
     if(source==='windows'&&['music','home'].includes(tab)){
       if(redraw||changedStatus)draw();else updateTime();
     }
@@ -528,7 +513,7 @@ function widgetPanel(){
 }
 function settings(){
   const segment=(a,o)=>`<div class="seg">${Object.entries(o).map(([v,t])=>btn(a,t,'',pref[a]===v?'on':'',v)).join('')}</div>`;
-  return `<section class="content"><div class="between"><h2>Settings</h2><span class="tag">Smoothfy · 0.3</span></div>
+  return `<section class="content"><div class="between"><h2>Settings</h2><span class="tag">Smoothfy · 0.4</span></div>
     <div class="card padTop">
     <div class="between pillrow"><h3>Color</h3>${segment('theme',{violet:'Violet',ice:'Ice',rose:'Rose'})}</div>
     <div class="between pillrow"><h3>Motion</h3>${segment('motion',{soft:'Soft',spring:'Spring',off:'Off'})}</div>
@@ -536,7 +521,7 @@ function settings(){
     <div class="between pillrow"><div><h3>Dock & glass folders</h3><small>Drag the handle below the dock to move it</small></div>${toggle('shelf','Show shelf',visible)}</div>
     ${demo?'':`<div class="between pillrow"><div><h3>Desktop items</h3><small>Include local apps, folders and ZIPs from Desktop</small></div>${toggle('discover','Desktop items',discover)}</div>
     <div class="between pillrow"><div><h3>Below desktop icons</h3><small>Move the island down one row</small></div>${toggle('below','Below desktop icons',below)}</div>
-    <div class="between pillrow"><div><h3>Desktop widgets</h3><small>Calendar, tasks, weather, music and system meters</small></div>${toggle('glance','Desktop widgets',glance)}</div>`}
+    <div class="between pillrow"><div><h3>Desktop widgets</h3><small>Right-click a card to move, resize or hide it</small></div><div class="line">${btn('editBoard','Edit layout','widgets')}${toggle('glance','Desktop widgets',glance)}</div></div>`}
     </div>${demo?'':'<p class="hint">Desktop only · Win + D to return. For a clean layout, right-click the desktop → View → uncheck Show desktop icons.</p>'}<div class="between padTop"><small>${demo?'This preview uses sample data and never edits files.':'Ctrl + Alt + Space to open · Esc to collapse'}</small>${btn('quit',demo?'Collapse':'Quit island','power')}</div></section>`;
 }
 function draw(){
@@ -577,6 +562,7 @@ async function onAction(a,v){
     case 'lock':pref.pinned=!pref.pinned;theme();dismissLater();notify(pref.pinned?'Island pinned open':'Island unpinned');return;
     case 'theme':case 'motion':pref[a]=v;theme();draw();return;
     case 'auto':pref.auto=!pref.auto;theme();draw();dismissLater();return;
+    case 'editBoard':return invoke('editBoard');
     case 'appPage':appPage++;drawShelf();return;
     case 'filePage':filePage++;drawShelf();return;
     case 'listMode':listMode=v;draw();return;
@@ -712,11 +698,11 @@ async function start(){
     ({project,widgets}=initial);imported=new Set(initial.imported||[]);
     if(initial.track)windowsTrack={...initial.track,stamp:Date.now()};
     if(initial.stats)stats=initial.stats;
+    if(role==='glance'){desk.start(initial);return}
   }
   addNote();pref.enabled=pref.enabled.filter(id=>widgets.some(w=>w.id===id));
   drawShelf();
   if(role==='shelf'){setInterval(desktopClock,10000);return}
-  if(role==='glance'){glanceView();setInterval(desktopClock,10000);return}
   draw();
   if(!demo&&pref.auto&&!pref.pinned)collapse();
   else if(!demo)invoke('active',true);

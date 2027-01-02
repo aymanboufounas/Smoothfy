@@ -60,7 +60,7 @@ test('island clears first icon row and centers in primary work area at different
       assert.ok(r.y+r.height<=area.y+height);
       assert.equal(r.x+r.width/2,area.x+width/2);
     }
-    assert.ok(a.glance.x>=area.x+90);
+    assert.deepEqual(a.glance,{...area,height:height-1});
   }
 });
 test('transport filters unrelated fields and rejects malformed commands',()=>{

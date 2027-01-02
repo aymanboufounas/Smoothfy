@@ -23,13 +23,13 @@ function ui(role='demo',offline=false){
     }
   };
   const ctx=vm.createContext({
-    window:{studio,addEventListener(){}},location:{search:'?role='+role},URLSearchParams,console,
+    window:{studio,addEventListener(){}},innerWidth:1536,innerHeight:864,location:{search:'?role='+role},URLSearchParams,console,
     document:{documentElement:box('html'),body:box('body'),querySelector:k=>box(k),
       querySelectorAll:()=>[],addEventListener(){}},localStorage:{getItem(){return null},setItem(){}},
     ResizeObserver:class{observe(){}},requestAnimationFrame:fn=>fn(),setInterval(){},setTimeout(){},clearTimeout(){}
   });
   const run=code=>vm.runInContext(code,ctx);
-  for(const file of ['format.js','extras.js','app.js'])run(fs.readFileSync(path.join(__dirname,'..','ui',file),'utf8'));
+  for(const file of ['format.js','extras.js','board-layout.js','board.js','app.js'])run(fs.readFileSync(path.join(__dirname,'..','ui',file),'utf8'));
   return {box,calls,run,html:()=>box('#view').innerHTML};
 }
 test('home and eight tab render functions produce markup and transitions',async()=>{
@@ -123,7 +123,7 @@ test('dock pages apps, escapes labels and sends only the chosen identifier',asyn
 test('desktop glance shows the Windows player and measured values',async()=>{
   const {box,run}=ui('glance',true);await new Promise(setImmediate);
   run("signal({track:{title:'Track',artist:'Music app',playing:true}})");
-  const html=box('#glance').innerHTML;
+  const html=box('#glance').innerHTML+box('#face-music').innerHTML;
   assert.match(html,/Music app/);assert.match(html,/Pause/);assert.match(html,/40%/);
 });
 

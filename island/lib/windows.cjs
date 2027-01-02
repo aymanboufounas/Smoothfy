@@ -39,7 +39,7 @@ class WindowsBridge {
   message(m){
     if(this.stopped)return;
     if(typeof m.desktop==='boolean'){
-      this.lastBeat=Date.now();this.send({desktop:m.desktop,icons:m.icons!==false});return;
+      this.lastBeat=Date.now();this.send({desktop:m.desktop,icons:m.icons!==false,covered:m.covered===true});return;
     }
     if(m.media)this.status=m.media;
     if('track' in m){
@@ -81,19 +81,18 @@ function syncVisibility(win,ready,enabled){
   if(!win.isVisible())win.showInactive();
 }
 function layout(a,icons,belowIcons=false){
-  const width=Math.min(a.width,798),side=icons?105:22;
+  const width=Math.min(a.width,798);
   const top=belowIcons&&icons?Math.min(89,Math.max(0,a.height-480)):0;
   const dockW=Math.min(a.width,744);
   const bottom=Math.min(50,Math.max(0,a.height-580));
   const dockH=Math.min(720,a.height-bottom);
-  const glanceY=icons?Math.min(98,Math.max(0,a.height-520)):14;
+
   const center=w=>a.x+Math.round((a.width-w)/2);
   return {
     panel:{x:center(width),y:a.y+top,width,height:Math.min(662,a.height-top)},
     shelf:{x:center(dockW),y:a.y+a.height-bottom-dockH,width:dockW,height:dockH},
-    glance:{x:a.x+side,y:a.y+glanceY,width:258,height:Math.min(590,a.height-glanceY-8)},
-    space:a.height>545&&a.width>=900,
-    overlap:side+258>(a.width-702)/2||a.height<660
+    // A single non-fullscreen shaped window. Only the individual cards take clicks.
+    glance:{x:a.x,y:a.y,width:a.width,height:Math.max(1,a.height-1)}
   };
 }
 module.exports={WindowsBridge,mediaCommand,syncVisibility,layout};

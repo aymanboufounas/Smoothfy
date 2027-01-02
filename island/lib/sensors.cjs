@@ -34,14 +34,14 @@ class Sensors{
     if(process.platform==='win32' && fs.existsSync(host)){
       const child=spawn(host,[],{windowsHide:true,stdio:['pipe','pipe','ignore']});
       this.host=child;
-      const disconnect=()=>{this.ready=false;this.host=null;this.gpus=[];this.push({track:null});};
+      const disconnect=()=>{this.ready=false;this.host=null;this.gpus=[];this.network=this.battery=null;this.push({track:null});};
       child.once('error',disconnect);child.once('exit',disconnect);
       child.stdin.on('error',()=>{});
       readline.createInterface({input:child.stdout}).on('line',line=>{
         try{
           const v=JSON.parse(line);
           if(v.ready)this.ready=true;
-          if(v.gpus)this.gpus=v.gpus;
+          if(v.gpus){this.gpus=v.gpus;this.network=v.network;this.battery=v.battery}
           if('track' in v){
             if(v.track?.art)v.track.art='data:image/png;base64,'+Buffer.from(v.track.art).toString('base64');
             this.push({track:v.track});
@@ -68,7 +68,7 @@ class Sensors{
         {windowsHide:true,timeout:3500,maxBuffer:32768},(err,out)=>{this.busy=false;this.nvidia=err?[]:parseCards(out)});
     }
     const ram=Math.round((1-os.freemem()/os.totalmem())*100);
-    this.push({stats:{cpu,ram,ready:!!this.ready,cards:combine(this.gpus,this.nvidia)}});
+    this.push({stats:{cpu,ram,battery:this.battery,network:this.network,ready:!!this.ready,cards:combine(this.gpus,this.nvidia)}});
     this.timer=setTimeout(()=>this.tick(),this.active?2400:12000);
   }
   command({op,at,index}){

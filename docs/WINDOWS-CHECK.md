@@ -6,7 +6,9 @@ Use a disposable project folder and leave the original Windows taskbar visible u
 - [ ] Open Spotify, a browser and a windowed app in turn. All island surfaces should disappear, even when pinned. Press Win + D to return. Confirm clicks just outside the glass reach the desktop.
 - [ ] Hover over the pill. Move away and watch it collapse without an extra click. Repeat during a pending review and confirm the file is unchanged. Hover again to finish the review.
 - [ ] Launch an app from the dock. Return and try Files → Pin app, move it first, hide it and check the original shortcut is intact. Open the arrow and grid button. Search for an app, switch to Table, change its category and pin it. Confirm it survives a restart. Check toggles for desktop items and widgets.
-- [ ] Check placement with Windows desktop icons visible and hidden. Restore your preferred setting.
+- [ ] Check placement with Windows desktop icons visible and hidden. Minimize the last app using the taskbar, press Win+D, switch away and back, and resume from sleep. Verify recovery without a click with a horizontal and a vertical Smooth taskbar.
+- [ ] Right-click a widget. Move the clock, resize the weather card, hide a card, press Done and restart. Confirm that layout and the dock position persist. Test Cancel, Show all, Reset and keyboard controls. Confirm that the gaps still reach Explorer.
+- [ ] Enter a note while a sensor reading refreshes. Start Focus and switch away. Check that both survive returning and restarting. Compare battery and network rates with Windows when the helper runs.
 - [ ] Select a city, check the five-day forecast and remove the city. Add a task on a future day and another for today. Finish the latter from the desktop and confirm the calendar is in sync.
 - [ ] Test Spotify artwork, late image loading and manual cover selection. With Auto enabled check a track with synced lyrics and one without. Disable Auto, then load a local LRC file.
 - [ ] Verify top-center positioning and Below desktop icons. Switch from an app with Win+D, resume after sleep and try Refresh desktop from the tray.

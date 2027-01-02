@@ -1,7 +1,7 @@
 //! Smooth AI, 2027-01-01. Private stdio between the island and Smooth's platform code.
 //! No listener, filesystem commands, telemetry files, or shell expansion.
 use serde_json::{json, Value};
-use smooth_platform::{gpu, image, media};
+use smooth_platform::{image, media, power, stats};
 use std::io::{self, BufRead, Write};
 use std::sync::Arc;
 
@@ -37,16 +37,21 @@ fn main() {
         }),
         Arc::new(|_| {}),
     );
-    let mut cards = gpu::Cards::default();
+    let mut sampler = stats::Sampler::default();
+    let ask = stats::Ask { gpu: true, celsius: true, ..Default::default() };
     send(json!({"ready":true}));
     for line in io::stdin().lock().lines().map_while(Result::ok) {
         let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
         if msg["op"] == "gpu" {
-            let rows = cards.sample(true, "").into_iter().map(|g| {
+            let status = sampler.sample(&ask);
+            let battery = power::battery().map(|b| json!({
+                "percent": b.percent, "plugged": b.plugged, "charging": b.charging, "minutes": b.minutes
+            }));
+            let rows = status.gpus.into_iter().map(|g| {
                 json!({"id":g.id.to_string(), "name":g.name, "load":g.load*100.0, "temp":g.celsius,
                        "used":g.used / 1048576, "total":g.total / 1048576})
             }).collect::<Vec<_>>();
-            send(json!({"gpus":rows}));
+            send(json!({"gpus":rows, "battery":battery, "network":{"down":status.down,"up":status.up}}));
         } else if let Some(cmd) = command(&msg) {
             let _ = media.send(cmd);
         }

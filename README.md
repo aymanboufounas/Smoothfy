@@ -1,4 +1,4 @@
-# Smoothfy 0.3 · Windows 11
+# Smoothfy 0.4 · Windows 11
 
 Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/tree/v0.7.1) with an optional top island. The original Rust taskbar remains available. The new English-language island uses Electron. It can also run on its own.
 
@@ -16,6 +16,19 @@ Personal, unofficial fork of [Smooth 0.7.1](https://github.com/fursonek/smooth/t
 The setup ZIP includes a SHA-256 file. Compare it with the value printed in the workflow's build step and the output of `Get-FileHash .\Smoothfy-Setup-x64.exe -Algorithm SHA256` in PowerShell. This checks the download. The installer has no publisher signature. Only run builds you trust.
 
 To start with all Ollama requests disabled, quit first and run `.\Smoothfy.exe --offline` from the program folder. Use `.\Smoothfy.exe --quit` to close the running island. The installed folder defaults to `%LOCALAPPDATA%\Programs\Smoothfy`.
+
+## Arrange your desktop
+
+**Right-click a widget** or open **Settings → Desktop widgets → Edit layout**. You can also choose **Edit desktop widgets** from the tray. The island folds while you edit.
+
+- Drag a card to move it. Drag its lower-right corner to resize it. The × in the upper-right hides just that card.
+- Choose **Done** to save and lock the layout. **Cancel** discards changes. **Show all** restores hidden cards. **Reset** puts the two columns back in their default positions. Choose **Done** to confirm the reset.
+- With a move handle focused, use the arrow keys to move and Shift + arrows to resize. Add Ctrl for one-pixel steps. Escape cancels editing.
+- The dock moves by its bottom handle and remembers its position separately. Choose **Recenter dock** in the tray to restore automatic placement. The island stays at the top center.
+
+The ten cards share the primary Windows desktop. Switching into an app hides Smoothfy. Minimizing the last app or pressing **Win + D** brings it back. Smoothfy checks again after Explorer settles and after waking from sleep. It leaves the spaces between cards clickable.
+
+The calendar arrows page through two weeks at a time. Click a date for its tasks. Add a task directly on Today and press Enter. **Quick Notes** saves locally as you type. In **Focus**, click the duration label to change sessions, use the center control to start or pause and use the circular arrow to reset. The timer uses a deadline and continues across desktop switches. The network chart shows traffic on the Windows default adapter. Battery time appears only if Windows reports it. The installer and portable edition include the Rust helper for these readings.
 
 ## Run from the source ZIP without Ollama
 
@@ -64,7 +77,7 @@ Open **Assistant → Open the included homepage.html example → Propose edit**.
 
 1. Extract the entire ZIP to a writable local folder, for example `C:\Users\Ayman\SmoothAI`. Keep the files together.
 2. Double-click **Start.cmd**. It uses Windows PowerShell to fetch the matching x64 or ARM64 [Electron 45.8.3 runtime](https://github.com/electron/electron/releases/tag/v45.8.3) from its official GitHub release on the first launch. Allow about 159 MB of download and 600 MB of free space. It verifies the archive digest before extraction to `runtime`. You can inspect the launcher with a text editor before starting. Keep Windows security protections enabled.
-3. Return to your desktop. The handle beneath the dock moves the dock and folders together. Click **Files → Refresh** to rescan. Turn off **Settings → Desktop items** to show only your own pins. The clock, Windows player and performance meters can be switched off under **Desktop widgets**.
+3. Return to your desktop. The handle beneath the dock moves the dock and folders together. Click **Files → Refresh** to rescan. Turn off **Settings → Desktop items** to show only your own pins. Use **Edit layout** to hide individual cards or switch off **Desktop widgets** to hide the whole group.
 4. Press **Esc** to shrink, hover to reopen, or use **Ctrl + Alt + Space** on the desktop if available. The tray icon gives a Quit option. A collapsed file approval stays pending until you review it or it expires.
 
 If an organization blocks the runtime download, use an approved installation of Node.js 24+ and npm in the `island` folder. Run `npm install` followed by `npm start`. The Rust shortcut expects the runtime set up by Start.cmd. Do not disable protection or run as administrator to fix a download warning.

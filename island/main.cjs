@@ -1,5 +1,5 @@
 'use strict';
-const {app, BrowserWindow, dialog, ipcMain, nativeImage, screen, shell, session, Menu, Tray, globalShortcut}=require('electron');
+const {app, BrowserWindow, dialog, ipcMain, nativeImage, screen, shell, session, Menu, Tray, powerMonitor, globalShortcut}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {spawn}=require('node:child_process');
@@ -14,6 +14,7 @@ const {collect,appInfo,checkedApp}=require('./lib/desktop.cjs');
 const {categories,updateTasks}=require('./lib/organizer.cjs');
 const {classified,packagePath,installedApps,menuItems,steamInfo}=require('./lib/catalog.cjs');
 const services=require('./lib/services.cjs');
+const board=require('./ui/board-layout.js');
 app.setName('Smooth AI Island');
 if(!app.requestSingleInstanceLock()||process.argv.includes('--quit')) app.quit();
 else {
@@ -31,10 +32,25 @@ const roles=new Map(),ready=new Set();
 const accelerator='CommandOrControl+Alt+Space';
 let desktop=false,icons=true,expanded=false,positions,media='connecting',nativeTrack=null;
 let items=[],appCache=[],generation=0,bridgeError=false;
-const allWindows=()=>[shelf,glance,panel];
+let editing=false,boardShaped=false,settle;
+const allWindows=()=>[glance,shelf,panel];
+function raiseDesktop(){
+  if(!desktop||quitting)return;
+  visible();
+  // Explorer can finish its own Show Desktop animation after the focus event.
+  // Preserve the expanded panel or launcher above the cards without taking focus.
+  for(const w of (editing?[shelf,panel,glance]:allWindows()))
+    if(ready.has(w)&&w.isVisible())w.moveTop();
+}
+function editWidgets(){
+  if(!state.glance){state.glance=true;save();sendShelf();arrange()}
+  editing=true;
+  tell(panel,{fold:true});tell(shelf,{away:true});tell(glance,{editBoard:true});
+  raiseDesktop();
+}
 function visible(){
   syncVisibility(shelf,ready.has(shelf),desktop&&state.showShelf);
-  syncVisibility(glance,ready.has(glance),desktop&&state.glance&&positions.space&&!(expanded&&positions.overlap));
+  syncVisibility(glance,ready.has(glance),desktop&&state.glance&&boardShaped);
   syncVisibility(panel,ready.has(panel),desktop);
 }
 function onWindows(m){
@@ -42,20 +58,23 @@ function onWindows(m){
     const changed=desktop!==m.desktop;
     desktop=m.desktop;
     if(desktop&&icons!==m.icons){icons=m.icons;arrange()}
+    if(sensors)sensors.active=desktop&&(expanded||state.glance);
     if(changed){
+      clearTimeout(settle);
       if(desktop)globalShortcut.register(accelerator,()=>open());
       else {
         globalShortcut.unregister(accelerator);
-        tell(panel,{away:true});tell(shelf,{away:true});
+        tell(panel,{away:true});tell(shelf,{away:true});tell(glance,{away:true});
       }
       watchPointer();
       sensors?.setDesktop(desktop);
     }
-    if(sensors)sensors.active=desktop&&expanded;
     visible();
+    if(desktop&&m.covered&&!changed)raiseDesktop();
     if(changed&&desktop){
       if(bridgeError){bridgeError=false;tray?.setToolTip('Smoothfy · Win+D for desktop')}
-      for(const w of allWindows())if(ready.has(w)&&w.isVisible())w.moveTop();
+      raiseDesktop();settle=setTimeout(raiseDesktop,350);
+      tell(glance,{returned:true});
       if(state.city&&Date.now()-(state.forecast?.updated||0)>1200000)refreshWeather();
     }
     if(m.failed&&!quitting){
@@ -264,15 +283,38 @@ async function pick(title,folder,filters,defaultPath){
   if(!r.canceled)return r.filePaths[0];
 }
 function arrange(){
-  positions=layout(screen.getPrimaryDisplay().workArea,icons,state.below);
+  const area=screen.getPrimaryDisplay().workArea;
+  positions=layout(area,icons,state.below);
+  const dock=positions.shelf;
+  const maxX=area.x+area.width-dock.width,maxY=area.y+area.height-dock.height;
+  if(state.dock){
+    dock.x=area.x+Math.round((maxX-area.x)*state.dock.x);
+    dock.y=area.y+Math.round((maxY-area.y)*state.dock.y);
+  }else if(state.glance){
+    const base=board.defaults(area.width,area.height-1,icons);
+    if(base.battery.y+base.battery.h>dock.y+dock.height-area.y-216){
+      dock.x=Math.min(maxX,Math.max(dock.x,area.x+base.battery.x+base.battery.w+302-dock.width/2));
+    }
+  }
+  tell(glance,{desktopIcons:icons});
   for(const w of allWindows())if(w&&!w.isDestroyed())w.setBounds(positions[roles.get(w.webContents.id)]);
 }
+function rememberDock(){
+  if(!desktop||!positions)return;
+  const b=shelf.getBounds(),a=screen.getPrimaryDisplay().workArea;
+  if(b.x===positions.shelf.x&&b.y===positions.shelf.y)return;
+  state.dock={x:board.clamp((b.x-a.x)/Math.max(1,a.width-b.width),0,1),
+              y:board.clamp((b.y-a.y)/Math.max(1,a.height-b.height),0,1)};
+  save();arrange();
+}
+function recenter(){state.dock=null;save();arrange()}
 function setShape(win,boxes){
   if(!Array.isArray(boxes)||!boxes.length||boxes.length>20)return;
   const b=boxes.map(({x,y,width,height})=>({x:Math.floor(x),y:Math.floor(y),width:Math.ceil(width),height:Math.ceil(height)}));
-  if(b.every(r=>r.width>0&&r.height>0&&Object.values(r).every(n=>Number.isSafeInteger(n)&&Math.abs(n)<5000))){
+  if(b.every(r=>r.width>0&&r.height>0&&Object.values(r).every(n=>Number.isSafeInteger(n)&&Math.abs(n)<32768))){
     if(win===panel)panelBox=b[0];
     win.setShape(b);
+    if(win===glance&&!boardShaped){boardShaped=true;visible()}
   }
 }
 function tool(name){
@@ -296,8 +338,17 @@ async function handle(event,name,arg){
   if(asking && ['ask','project','file','replace','undo','decide','example'].includes(name))throw Error('Wait for the current request.');
   if(name==='init'){
     const data={offline,pins:shelfCache,apps:appCache,visible:state.showShelf,discover:state.discover,glance:state.glance,excluded:state.excluded.length,widgets:[],project:null,track:lastTrack,stats:lastStats,media,planner:plannerData(),below:state.below,indexing};
+    if(role==='glance')Object.assign(data,{board:state.board,desktopIcons:icons,editBoard:editing});
     if(role==='panel')Object.assign(data,{widgets,imported:state.imported.map(w=>w.id),project:space.info(),track:lastTrack,stats:lastStats});
     return data;
+  }
+  if(name==='editBoard'&&(role==='panel'||role==='glance')){editWidgets();return true}
+  if(name==='finishBoard'&&role==='glance'&&editing){
+    if(arg!==null){state.board=board.clean(arg);save()}
+    editing=false;raiseDesktop();return state.board;
+  }
+  if(name==='showDate'&&role==='glance'&&typeof arg==='string'&&/^\d{4}-\d\d-\d\d$/.test(arg)&&Number.isFinite(Date.parse(arg))){
+    open('planner');tell(panel,{chooseDay:arg});return true;
   }
   if(name==='launcher'&&role==='shelf'){
     if(arg&&desktop){
@@ -348,16 +399,16 @@ async function handle(event,name,arg){
       await shell.openExternal('spotify:');return true;
     case 'active':
       expanded=!!arg;watchPointer();
-      if(sensors)sensors.active=desktop&&expanded;
+      if(sensors)sensors.active=desktop&&(expanded||state.glance);
       visible();
       if(desktop&&expanded)panel.moveTop();
       return true;
     case 'shelf':case 'glance':
       state[name==='shelf'?'showShelf':'glance']=!!arg;
-      save();visible();return sendShelf();
+      save();arrange();visible();sensors.active=desktop&&(state.glance||expanded);return sendShelf();
     case 'discover':state.discover=!!arg;save();return refreshDesktop();
     case 'restore':state.excluded=[];save();return refreshDesktop();
-    case 'resetPosition':arrange();return true;
+    case 'resetPosition':recenter();return true;
     case 'addPin':{
       const isApp=arg==='app',folder=arg==='folder';
       const list=isApp?state.apps:state.pins;
@@ -441,10 +492,11 @@ async function handle(event,name,arg){
 }
 function init(){
   config=path.join(app.getPath('userData'),'island.json');
-  state={pins:[],apps:[],excluded:[],imported:[],showShelf:true,discover:true,glance:true,below:false,groups:{},tasks:[],city:null,forecast:null,autoLyrics:false};
+  state={board:{},dock:null,pins:[],apps:[],excluded:[],imported:[],showShelf:true,discover:true,glance:true,below:false,groups:{},tasks:[],city:null,forecast:null,autoLyrics:false};
   if(fs.existsSync(config)){
     const v=JSON.parse(fs.readFileSync(config,'utf8'));
-    state={...state,below:!!v.below,groups:v.groups||{},tasks:v.tasks||[],city:v.city||null,forecast:v.forecast||null,autoLyrics:!!v.autoLyrics,
+    const dock=v.dock&&[v.dock.x,v.dock.y].every(n=>Number.isFinite(n)&&n>=0&&n<=1)?v.dock:null;
+    state={...state,board:board.clean(v.board),dock,below:!!v.below,groups:v.groups||{},tasks:v.tasks||[],city:v.city||null,forecast:v.forecast||null,autoLyrics:!!v.autoLyrics,
       showShelf:v.showShelf!==false,pins:v.pins.slice(0,12),imported:v.imported.slice(0,24).map(plugins.validate),
       apps:(v.apps||[]).slice(0,24),excluded:(v.excluded||[]).slice(-256),discover:v.discover!==false,glance:v.glance!==false};
   }
@@ -459,7 +511,10 @@ function init(){
   refreshDesktop().then(()=>{
     if(state.apps.some(x=>packagePath(x.file)))return loadMenu();
   }).catch(e=>dialog.showErrorBox('Desktop shortcuts',e.message));
+  shelf.on('moved',rememberDock);
   screen.on('display-metrics-changed',arrange);
+  screen.on('display-added',arrange);
+  powerMonitor.on('resume',()=>{onWindows({desktop:false});arrange();startBridge()});
   screen.on('display-removed',arrange);
   sensors=new Sensors(repo,m=>{
     if(m.stats)lastStats=m.stats;
@@ -478,7 +533,7 @@ function init(){
   tray.setContextMenu(Menu.buildFromTemplate([
     {label:'Desktop only · Win+D',enabled:false},{label:'Open island',click:()=>open()},{label:'Show files',click:()=>open('files')},
     {label:'Refresh desktop',click:()=>{arrange();startBridge();refreshDesktop().catch(()=>{});visible()}},
-    {label:'Recenter',click:arrange},{type:'separator'},{label:'Quit island',click:()=>app.quit()}
+    {label:'Edit desktop widgets',click:editWidgets},{label:'Recenter dock',click:recenter},{type:'separator'},{label:'Quit island',click:()=>app.quit()}
   ]));
-  app.on('will-quit',()=>{quitting=true;clearTimeout(retry);clearInterval(timerWeather);clearInterval(cursorWatch);globalShortcut.unregisterAll();sensors.close();bridge.close()});
+  app.on('will-quit',()=>{quitting=true;clearTimeout(settle);clearTimeout(retry);clearInterval(timerWeather);clearInterval(cursorWatch);globalShortcut.unregisterAll();sensors.close();bridge.close()});
 }

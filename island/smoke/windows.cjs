@@ -40,7 +40,7 @@ app.whenReady().then(async()=>{
   const panel=byRole('panel'),dock=byRole('shelf'),glance=byRole('glance');
   assert.ok(windows().every(w=>!w.isAlwaysOnTop()&&!w.isVisible()));
   send({desktop:true,icons:true});
-  await waitFor(()=>panel.isVisible()&&dock.isVisible(),'on desktop');
+  await waitFor(()=>panel.isVisible()&&dock.isVisible()&&glance.isVisible(),'on desktop');
   await waitFor(()=>run(dock,`document.querySelector('[aria-label="My app"] img') && document.querySelector('.pin .tip')?.textContent==='test.txt'`),'app icon and folder preview');
   log('Found actual EXE icon and folder preview on the dock');
   assert.ok(await run(glance,"!!document.querySelector('#deskTime')"));
@@ -54,6 +54,7 @@ app.whenReady().then(async()=>{
   await waitFor(()=>command==='toggle','pause command');
   await run(panel,"document.querySelector('#island').dispatchEvent(new MouseEvent('mouseleave'))");
   await waitFor(()=>run(panel,"document.querySelector('#island').offsetWidth===206"),'animated collapse');
+  assert.ok(glance.isVisible());
   log('Hover, music selection, playback routing and exit animation passed');
   assert.ok(await run(glance,"!!document.querySelector('.toDo')&&!!document.querySelector('.weatherTile')"));
   await run(dock,"document.querySelector('.allApps').click()");
@@ -70,6 +71,60 @@ app.whenReady().then(async()=>{
   await waitFor(()=>run(panel,"!!document.querySelector('#cityName')"),'city chooser');
   await run(panel,"document.querySelector('[data-act=collapse]').click()");
   log('Glass app search, table, calendar, to-do and weather entry passed');
+  // Recover all windows on a positive pulse, even if Windows hid one
+  // without reporting a focus transition. No mouse event is sent.
+  glance.hide();panel.hide();dock.hide();
+  send({desktop:true,icons:true,covered:true});
+  await waitFor(()=>windows().every(w=>w.isVisible()&&!w.isAlwaysOnTop()),'desktop recovery without click');
+  log('Repaired hidden desktop surfaces without waiting for a click');
+  await run(glance,`document.querySelector('#card-clock').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
+  const editor=()=>run(glance,"document.querySelector('#glance').classList.contains('editing')");
+  await waitFor(editor,'edit mode');
+  const bounds=()=>run(glance,`(()=>{const r=document.querySelector('#card-clock');return [r.offsetLeft,r.offsetTop,r.offsetWidth,r.offsetHeight]})()`);
+  const before=await bounds();
+  // Pointer events exercise the same resize path as a drag. Synthetic input
+  // has no system pointer to capture, so only the OS capture itself is skipped.
+  await run(glance,`(()=>{
+    const drag=(selector,dx,dy)=>{
+      const target=document.querySelector('#card-clock '+selector);
+      for(const [type,x,y] of [['pointerdown',0,0],['pointermove',dx,dy],['pointerup',dx,dy]])
+        target.dispatchEvent(new PointerEvent(type,{pointerId:23,button:0,bubbles:true,clientX:x,clientY:y}));
+    };
+    drag('.moveCard',66,36);drag('.sizeCard',40,20);
+    document.querySelector('#card-battery .hideCard').click();
+    document.querySelector('[data-do=done]').click();
+  })()`);
+  await waitFor(async()=>!await editor(),'save layout');
+  const edited=before.map((n,i)=>n+[66,36,40,20][i]);
+  assert.deepEqual(await bounds(),edited);
+  assert.ok(await run(glance,"document.querySelector('#card-battery').hidden"));
+  const stored=JSON.parse(fs.readFileSync(path.join(temp,'island.json'),'utf8'));
+  assert.equal(stored.board.clock.w,edited[2]);
+  assert.ok(stored.board.battery.hidden);
+  await run(glance,`(()=>{
+    const notes=document.querySelector('#scratch');
+    notes.value='Local note';notes.dispatchEvent(new Event('input',{bubbles:true}));
+    document.querySelector('[data-do=timer]').click();
+  })()`);
+  send({desktop:false});
+  assert.ok(windows().every(w=>!w.isVisible()));
+  send({desktop:true,icons:false});
+  await waitFor(()=>windows().every(w=>w.isVisible()),'widgets after leaving another app');
+  assert.deepEqual(await bounds(),edited);
+  await run(glance,"document.querySelector('#card-clock').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))");
+  await waitFor(editor,'reopen layout');
+  await run(glance,`document.querySelector('[data-do=reset]').click();document.querySelector('[data-do=cancel]').click()`);
+  await waitFor(async()=>!await editor(),'cancel layout');
+  assert.deepEqual(await bounds(),edited);
+  await run(panel,"document.querySelector('#nav [data-value=settings]').click()");
+  await waitFor(()=>run(panel,"!!document.querySelector('[data-act=editBoard]')"),'settings layout action');
+  await run(panel,"document.querySelector('[data-act=editBoard]').click()");
+  await waitFor(editor,'edit via settings');
+  await run(glance,`document.querySelector('[data-do=reset]').click();document.querySelector('[data-do=done]').click()`);
+  await waitFor(async()=>!await editor(),'reset layout');
+  assert.ok(await run(glance,`document.querySelectorAll('.deskCard:not([hidden])').length===10&&document.querySelector('#scratch').value==='Local note'&&!!document.querySelector('[aria-label="Pause focus"]')`));
+  log('Move, resize, hide, save, focus, notes, cancel and reset passed on the desktop');
+
 
   send({desktop:false});
   assert.ok(windows().every(w=>!w.isVisible()));

@@ -189,24 +189,9 @@ pre{position:relative;unicode-bidi:isolate}pre mark{background:#ffb98138;color:#
 [data-role=panel] #island.closed{transition:width .32s cubic-bezier(.25,.75,.22,1),height .32s cubic-bezier(.25,.75,.22,1),border-radius .32s}
 [data-role=panel] #island.closed.review .eyes{color:#ffd09e}
 [data-role=glance] #stage,[data-role=glance] #shelf,body:not([data-role=glance]) #glance{display:none}
-#glance{padding:6px;display:grid;gap:9px;width:100%}
-.glass,.dock{
+.dock{
   border:1px solid #f5f2ff30;background:radial-gradient(135% 155% at 0 -45%,color-mix(in srgb,var(--a) 22%,transparent),transparent 80%),linear-gradient(115deg,#1c1a30e8,#0d0c18e6);
   box-shadow:inset 0 1px #ffffff14,inset 0 -1px #0002,0 4px 8px #09041a33;backdrop-filter:blur(26px) saturate(150%)}
-.glass{border-radius:21px;padding:13px 16px;min-width:0}
-.deskClock{flex-direction:column;align-items:flex-start;gap:2px;font-size:13px;color:#d3cde4}
-.deskClock b{font-size:43px;color:white;font-weight:320;line-height:1.06;letter-spacing:-1.9px;font-variant-numeric:tabular-nums}
-.deskMedia .transport{gap:7px;margin-top:9px}
-.deskMedia .equalizer{margin:0 auto 0 5px}
-.deskMedia .cover{width:40px}
-.deskMeters{justify-content:space-between;gap:13px}
-.deskMeters span{flex:1;min-width:0;text-align:left;letter-spacing:1px;font-size:10px;color:var(--mut)}
-.deskMeters b{display:block;color:var(--fg);font-size:15px;letter-spacing:-.3px;font-weight:550}
-.deskMeters i,.deskMeters u{display:block;border-radius:5px;height:3px}
-.deskMeters i{background:#ffffff19;margin:6px 0}
-.deskMeters u{background:var(--a);transition:width .5s ease}
-.deskMeters span:nth-child(2) u{background:var(--b)}
-.deskMeters span:last-child u{background:#7fe8df}
 [data-role=shelf] #shelf{height:100vh;align-items:flex-end;padding:0 20px 100px;gap:14px}
 [data-role=shelf] .pin{width:110px;height:100px}
 [data-role=shelf] .addpin{margin-bottom:10px}
@@ -264,7 +249,7 @@ nav,.actions{gap:0}nav button,.actions button,nav button.selected{padding:0 6px;
 #appSearch{width:100%;flex:1;font-size:15px;padding:10px 0;outline:none;color:white;background:none;border:none}
 #appSearch::placeholder{color:#dad4edb3}
 #appResults{display:flex;flex-direction:column;flex:1;min-height:0}
-.sectionHead,.launchFoot,.groupTabs,.appRow,.folderHits,.shortcuts,.weatherTile,.taskCheck,.todoRow,.cal,.forecast{display:flex;align-items:center}
+.sectionHead,.launchFoot,.groupTabs,.appRow,.folderHits,.shortcuts,.weatherTile,.taskCheck,.cal,.forecast{display:flex;align-items:center}
 .sectionHead{gap:11px;min-height:37px;margin:7px 4px 2px}
 .sectionHead b{font-size:13px;font-weight:570}
 .sectionHead small{margin-left:4px;font-size:11px}
@@ -307,7 +292,6 @@ nav,.actions{gap:0}nav button,.actions button,nav button.selected{padding:0 6px;
 }
 @media(max-width:640px){.tiles{grid-template-columns:repeat(5,minmax(0,1fr))}.launchFoot small{display:none}}
 /* Planner, weather and now playing */
-.deskWeather{padding:0}
 .weatherTile{width:100%;text-align:left;gap:10px;min-height:64px;padding:11px 16px;border-radius:inherit}
 .weatherTile strong{font-size:24px;font-weight:450;font-variant-numeric:tabular-nums}
 .weatherTile b{font-size:14px;font-weight:560}
@@ -316,21 +300,7 @@ nav,.actions{gap:0}nav button,.actions button,nav button.selected{padding:0 6px;
 .weatherIcon svg{width:23px;height:23px}
 .shortcuts{gap:8px;margin-top:8px}
 .shortcuts>*{flex:1;min-width:0;min-height:59px;border:1px solid #ffffff10;background:#ffffff08;border-radius:17px;padding:9px 12px}
-.weatherTile:hover,.glass:is(button):hover,.deskMedia button:not(.play):hover{background-color:#ffffff13}
-.deskClock{position:relative}
-.deskClock:after{content:'Calendar';position:absolute;right:17px;top:18px;font-size:10px;background:#ffffff13;color:#dfd8ec;padding:4px 9px;border-radius:16px}
-.toDo{padding:8px 14px 14px}
-.toDo .between button:first-child{font-weight:580;font-size:13px}
-.toDo small{font-weight:400}
-.toDo .icon{min-width:25px;padding:4px;height:30px}
-.todoRow{gap:9px;justify-content:start;width:100%;min-width:0;text-align:left;font-size:12px;margin-top:5px;color:#e1daef}
-.todoRow i{width:13px;height:13px;flex-shrink:0;border-radius:50%;border:1px solid var(--a)}
-.todoRow:hover i{background:var(--a)}
-.toDo button:hover{color:var(--a)}
-[data-role=glance] .glass{min-width:0}
-#glance{grid-template-columns:minmax(0,1fr)}
-@media(max-height:532px){#glance{gap:7px}#glance .glass{padding:9px 13px}#glance .deskWeather{padding:0}#glance .deskClock b{font-size:34px}}
-@media(max-height:464px){#glance .deskMeters{display:none}}
+.weatherTile:hover{background-color:#ffffff13}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;margin-top:12px}
 .cal small{font-size:11px;margin-bottom:6px}
 .cal button{position:relative;border-radius:11px;min-width:0;aspect-ratio:1;font-size:13px}
