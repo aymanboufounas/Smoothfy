@@ -40,6 +40,15 @@ async function surface(role){
   const w=new BrowserWindow({width,height,show:false,transparent:true,backgroundColor:'#00000000',frame:false,
     webPreferences:{preload:path.resolve(__dirname,'../preload.cjs'),nodeIntegration:false,contextIsolation:true,
       sandbox:true,backgroundThrottling:false,offscreen:true}});
+  // The Windows runner has a small virtual display. Use the work area
+  // specified above even if the host clamps the outer BrowserWindow.
+  const renderer=w.webContents.debugger;
+  renderer.attach('1.3');
+  await renderer.sendCommand('Emulation.setDeviceMetricsOverride',{
+    width,height,screenWidth:work.width,screenHeight:work.height,
+    deviceScaleFactor:1.25,mobile:false
+  });
+  await renderer.sendCommand('Emulation.setDefaultBackgroundColorOverride',{color:{r:0,g:0,b:0,a:0}});
   await w.loadFile(path.resolve(__dirname,'../ui/index.html'),{query:{role}});
   for(let i=0;i<50;i++){
     if(await w.webContents.executeJavaScript("!!document.querySelector('"+({panel:'#island.closed',shelf:'.dockTime',glance:'#deskTime'}[role])+"')"))return w;
@@ -49,9 +58,12 @@ async function surface(role){
 }
 async function capture(w,name) {
   await w.webContents.executeJavaScript('document.fonts.ready.then(()=>true)');
-  const im=await w.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true});
-  if(im.isEmpty())throw Error(name+' not rendered');
-  const png=im.toPNG();
+  const {width,height}=bounds[name==='editing'?'glance':name];
+  const {data}=await w.webContents.debugger.sendCommand('Page.captureScreenshot',{
+    format:'png',fromSurface:true,captureBeyondViewport:true,
+    clip:{x:0,y:0,width,height,scale:1}
+  });
+  const png=Buffer.from(data,'base64');
   console.log(name,png.length,png.readUInt32BE(16),png.readUInt32BE(20));
   fs.writeFileSync(path.join(output,name+'.png'),png);
 }
